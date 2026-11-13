@@ -19,11 +19,17 @@ import org.springframework.stereotype.Component;
 public class GrpcServer implements SmartLifecycle {
 
   private final Server server;
-  private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+  private final ExecutorService executor;
   private final HealthStatusManager health = new HealthStatusManager();
   private volatile boolean running;
 
   public GrpcServer(FraudGuardProperties props, GrpcDecisionService service) {
+    var t = props.threads();
+    this.executor =
+        "platform".equals(t.mode())
+            ? Executors.newFixedThreadPool(
+                t.platformPoolSize(), Thread.ofPlatform().name("grpc-", 0).factory())
+            : Executors.newVirtualThreadPerTaskExecutor();
     this.server =
         NettyServerBuilder.forPort(props.grpcPort())
             .executor(executor)

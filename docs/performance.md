@@ -245,3 +245,24 @@ No perfil de CPU, o motor responde por 0,4 % das amostras; o orçamento de 1 ms 
 - **Escalonamento de virtual threads:** ~28 % da CPU em pilhas só de `VirtualThread`/`ForkJoinPool` (park/unpark para esperar o Redis). É o objeto da Fase 8 (platform vs. virtual).
 - **gRPC/Netty:** ~41 % da CPU e ~56 % da alocação restante. É custo do transporte, e o REST serve de controle.
 - Os perfis de CPU desta fase foram tirados com a máquina sob swap e servem para proporções, não para tempos.
+
+## Fase 10: resiliência sob carga
+
+`bench/chaos.sh 1000`: 150 s de gRPC a 1.000 req/s (k6). Em t = 30 s o Redis congela por 20 s (`docker pause`: conexão aberta e muda, o pior caso); em t = 70 s, o Kafka congela por 40 s.
+
+| medida | resultado |
+|---|---|
+| chamadas | 150.002 |
+| **erros para o cliente** | **0** (descartadas: 0) |
+| p99 / máximo no cliente (execução inteira) | 4,8 ms / 93,9 ms |
+| Redis congelado | 870 timeouts de 5 ms, depois o disjuntor abriu: 21.165 decisões sem tocar no Redis (REVIEW mínimo, `degraded=true`) |
+| Kafka congelado | 20.778 eventos foram para o spool em disco, **20.778 reenviados** com o Kafka de volta, **0 descartados** |
+
+Os testes automatizados que cobrem a mesma tabela de degradação do design.md (§6):
+
+| falha | teste |
+|---|---|
+| Redis lento ou fora | `RedisOutageTest` (decisão < 25 ms degradada, circuito abre e fecha, lista de bloqueio em cache continua valendo) |
+| Kafka fora, caminho síncrono | `KafkaOutageIT` (decisões < 50 ms; os eventos chegam depois, com o event time original) e `DiskSpoolTest` |
+| Kafka fora ou queda, stream | `ExactlyOnceIT` (SIGKILL no meio do processamento; contagem exata depois da restauração) |
+| Postgres fora | `RuntimeRulesIT` (uma instância sobe com o banco inacessível e já serve o rule set ativo, lido do Kafka) |

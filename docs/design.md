@@ -202,8 +202,8 @@ O tópico compactado faz uma instância nova, ou reiniciada, começar já com o 
 
 | Falha | Comportamento | Fase |
 |---|---|---|
-| Redis lento ou fora | Timeout de 5 ms mais circuit breaker. Decide **só com regras sem estado** (listas locais, valor absoluto, país), devolve `degraded=true` e no mínimo **REVIEW**. Nunca trava | 4, 10 |
-| Kafka fora (caminho síncrono) | A decisão continua; o evento vai para um buffer local limitado (ver Q4) | 10 |
+| Redis lento ou fora | Timeout de 5 ms mais circuit breaker (taxa de falha em janela). Decide **só com regras sem estado** (listas locais, valor absoluto, país), devolve `degraded=true` e no mínimo **REVIEW**. Nunca trava (`RedisOutageTest`, `bench/chaos.sh`) | 4, 10 |
+| Kafka fora (caminho síncrono) | A decisão continua; o evento vai para um spool local em disco, limitado, e é reenviado com o event time original (`KafkaOutageIT`) | 10 |
 | Kafka fora (stream) | O Streams para e retoma do último commit (EOS), sem perder nem duplicar | 5, 10 |
 | Postgres fora | Decisões seguem com o rule set em memória; o log de decisões acumula em buffer; a API de regras responde 503 | 10 |
 

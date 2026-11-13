@@ -14,6 +14,7 @@ import org.springframework.core.io.Resource;
 public record FraudGuardProperties(
     @DefaultValue("classpath:rules/default-ruleset.json") Resource rules,
     @DefaultValue("9090") int grpcPort,
+    @DefaultValue Threads threads,
     @DefaultValue("30ms") Duration defaultDeadline,
     @DefaultValue Redis redis,
     @DefaultValue Kafka kafka,
@@ -23,6 +24,14 @@ public record FraudGuardProperties(
    * @param token segredo da API de regras ({@code Authorization: Bearer ...}); vazio = API
    *     desligada (404). Em produção vem de um secret, nunca do repositório.
    */
+  /**
+   * Fase 8: {@code virtual} (uma virtual thread por chamada) ou {@code platform} (pool fixo de
+   * {@code platformPoolSize}). No REST, combine com {@code spring.threads.virtual.enabled} e {@code
+   * server.tomcat.threads.max}.
+   */
+  public record Threads(
+      @DefaultValue("virtual") String mode, @DefaultValue("200") int platformPoolSize) {}
+
   public record Admin(@DefaultValue("") String token) {}
 
   /**

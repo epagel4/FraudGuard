@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  # os serviços rodam no host (java -jar), o Prometheus no Docker
+  - job_name: decision-service
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:8080"] }]
+  - job_name: stream-processor
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:8081"] }]
+  - job_name: kafka-exporter
+    static_configs: [{ targets: ["kafka-exporter:9308"] }]

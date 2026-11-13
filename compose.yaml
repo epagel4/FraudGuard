@@ -16,10 +16,12 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # PLAINTEXT para os serviços no host; INTERNAL para quem está na rede do compose (exporter)
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       # nó único: fator de replicação 1 (inclusive o log de transações, que o exactly-once usa)
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -44,3 +46,29 @@ services:
       test: ["CMD-SHELL", "pg_isready -U fraudguard -d fraudguard"]
       interval: 2s
       retries: 30
+
+  # observabilidade: docker compose --profile observability up -d  →  Grafana em http://localhost:3000
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    profiles: [observability]
+    ports: ["9091:9090"]  # 9090 do host é o gRPC do decision-service
+    volumes: ["./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.8.0
+    profiles: [observability]
+    command: ["--kafka.server=kafka:29092"]
+    depends_on: { kafka: { condition: service_healthy } }
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: [observability]
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # só local
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fraudguard.json
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
