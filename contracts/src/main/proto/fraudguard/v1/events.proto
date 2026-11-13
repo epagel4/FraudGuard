@@ -12,6 +12,7 @@ option java_package = "dev.fraudguard.proto.v1";
 message TransactionEvent {
   Transaction tx = 1;
   Decision decision = 2;
+  Decision shadow = 3;           // rule set em shadow, avaliado com as mesmas features (Fase 9)
 }
 
 enum AlertType {

@@ -16,7 +16,14 @@ public record FraudGuardProperties(
     @DefaultValue("9090") int grpcPort,
     @DefaultValue("30ms") Duration defaultDeadline,
     @DefaultValue Redis redis,
-    @DefaultValue Kafka kafka) {
+    @DefaultValue Kafka kafka,
+    @DefaultValue Admin admin) {
+
+  /**
+   * @param token segredo da API de regras ({@code Authorization: Bearer ...}); vazio = API
+   *     desligada (404). Em produção vem de um secret, nunca do repositório.
+   */
+  public record Admin(@DefaultValue("") String token) {}
 
   /**
    * @param compression e {@code lingerMs}: medidos na Fase 7 (KafkaPublishBenchmark, a 2.000

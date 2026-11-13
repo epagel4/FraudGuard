@@ -31,7 +31,7 @@ import org.springframework.http.HttpStatus;
 /** ADR-0001: a mesma transação produz a mesma decisão nas duas bordas. */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "fraudguard.grpc-port=0")
+    properties = {"fraudguard.grpc-port=0", "fraudguard.kafka.enabled=false"})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DecisionContractTest extends RedisTestSupport {
 

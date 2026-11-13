@@ -12,8 +12,10 @@ import java.util.TreeSet;
  */
 record FeaturePlan(long[] windowsMs, boolean geo, boolean flag, boolean profile, boolean device) {
 
-  static FeaturePlan of(CompiledRuleSet rs) {
-    Set<FeatureKey> f = rs.requiredFeatures();
+  /** União das features de todos os rule sets avaliados (ativo e shadow). */
+  static FeaturePlan of(CompiledRuleSet... sets) {
+    Set<FeatureKey> f = new java.util.HashSet<>();
+    for (CompiledRuleSet rs : sets) if (rs != null) f.addAll(rs.requiredFeatures());
     var windows = new TreeSet<Long>();
     boolean geo = false, flag = false, profile = false, device = false;
     for (FeatureKey k : f) {

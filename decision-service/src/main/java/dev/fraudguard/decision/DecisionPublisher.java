@@ -72,9 +72,14 @@ public class DecisionPublisher implements DisposableBean {
             });
   }
 
-  void publish(Transaction tx, Decision d) {
+  /**
+   * @param shadow decisão do rule set shadow, ou null
+   */
+  void publish(Transaction tx, Decision d, Decision shadow) {
     if (producer == null) return;
-    byte[] value = TransactionEvent.newBuilder().setTx(tx).setDecision(d).build().toByteArray();
+    var event = TransactionEvent.newBuilder().setTx(tx).setDecision(d);
+    if (shadow != null) event.setShadow(shadow);
+    byte[] value = event.build().toByteArray();
     try {
       producer.send(
           new ProducerRecord<>(TOPIC, null, tx.getEventTimeMs(), tx.getCardId(), value),

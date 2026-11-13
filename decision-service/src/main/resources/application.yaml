@@ -2,6 +2,17 @@ spring:
   application.name: decision-service
   threads.virtual.enabled: true   # Tomcat em virtual threads (ADR-0001; comparação na Fase 8)
   main.banner-mode: off
+  # regras versionadas (Fase 9). O pool não exige banco no boot e o Flyway roda em segundo plano
+  # (RuleSchema): com o Postgres fora, o serviço sobe e decide; só a API de regras responde 503.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fraudguard
+    username: fraudguard
+    password: fraudguard
+    hikari:
+      initialization-fail-timeout: -1
+      connection-timeout: 2000
+      maximum-pool-size: 4
+  flyway.enabled: false
 
 server:
   port: 8080

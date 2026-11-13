@@ -66,6 +66,31 @@ Elas devem ser testadas em **modo shadow** (Fase 9), sem afetar a decisão, com 
 
 **7. Viagem impossível: 100 % de precisão e nenhum voo doméstico sinalizado pelo stream.** Na primeira versão do gerador, o tráfego de fundo caía nos cartões dos cenários: um "voo legítimo" recebia uma compra em casa minutos depois do pouso, e 42 % dos voos geravam alerta. Era um rótulo errado, não erro da regra. O teste `ScenariosTest.domesticFlightsArePhysicallyPossible` e a separação dos cartões evitam isso.
 
+## Shadow
+
+Na leitura 4, recomendei testar uma variante de `amount-anomaly` em shadow antes de mexer no ativo. O experimento:
+
+```bash
+SHADOW=bench/rules/amount-anomaly-z12.json bench/run-quality.sh
+```
+
+O script usa a API de regras (Fase 9): ativa o default, cria a versão nova da regra (z > 12 em vez de z > 4) e põe o rule set com ela em shadow. Ativo e shadow avaliam as **mesmas** transações, com as **mesmas** features:
+
+| rule set | critério | VP | FP | FN | precisão | recall | falso positivo |
+|---|---|---|---|---|---|---|---|
+| ativo (z > 4) | sinalizada | 899 | 1.772 | 693 | 33,7 % | 56,5 % | 1,54 % |
+| **shadow (z > 12)** | sinalizada | 890 | **178** | 702 | **83,3 %** | 55,9 % | **0,15 %** |
+| ativo | negada | 713 | 26 | 879 | 96,5 % | 44,8 % | 0,02 % |
+| shadow | negada | 640 | 17 | 952 | 97,4 % | 40,2 % | 0,01 % |
+
+**Leitura:**
+
+- A variante corta **90 % dos falsos positivos** (1.772 → 178), e a precisão da regra sobe de 22,9 % para 85,4 %, perdendo 0,6 ponto de recall na sinalização.
+- O custo aparece no **DENY**: o recall cai de 44,8 % para 40,2 %, porque em algumas fraudes os 400 pontos da regra eram o que levava o score a 700.
+- A decisão de ativar é de negócio, entre fila de revisão menor e um pouco menos de bloqueio automático. Agora ela tem números.
+
+**Ressalva importante:** o limiar 12 foi escolhido sabendo como o gerador produz as compras grandes legítimas (5 a 10× o típico) e as fraudes de valor (12 a 25×). Isso é ajustar a regra ao próprio gerador. O ganho real só pode ser medido com tráfego real. O que este experimento prova é o **mecanismo**: uma variante em shadow, medida contra o ativo nas mesmas transações, sem tocar na decisão.
+
 ## Limites desta medição
 
 - O tráfego é sintético, e as regras e o gerador foram escritos pela mesma pessoa. A precisão absoluta diz pouco sobre produção. O valor está nas **comparações** (antes/depois, regra contra regra, síncrono contra stream) e no método reproduzível.

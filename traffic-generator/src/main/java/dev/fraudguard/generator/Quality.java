@@ -64,7 +64,8 @@ final class Quality {
 
     LagMeter.awaitDrained(bootstrap, Duration.ofMinutes(5), streamGroup);
     Map<String, Set<AlertType>> alerts = readAlerts(bootstrap, evalFrom);
-    Report.write(report, raw, txs, decisions, alerts, rate);
+    Map<String, Decision> shadow = readShadow(bootstrap, evalFrom);
+    Report.write(report, raw, txs, decisions, alerts, shadow, rate);
     System.out.println("relatório: " + report);
   }
 
@@ -107,6 +108,48 @@ final class Quality {
     channel.shutdown().awaitTermination(5, TimeUnit.SECONDS);
     if (errors.get() > 0) System.out.printf("  %,d chamadas com erro%n", errors.get());
     return out;
+  }
+
+  /**
+   * Decisões do rule set em shadow, que o decision-service publica junto de cada transação (Fase
+   * 9). Vazio se não há shadow ativo.
+   */
+  static Map<String, Decision> readShadow(String bootstrap, long sinceMs) {
+    Map<String, Decision> byTx = new HashMap<>();
+    try (var c =
+        new KafkaConsumer<>(
+            Map.<String, Object>of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                bootstrap,
+                ConsumerConfig.GROUP_ID_CONFIG,
+                "quality-shadow-" + UUID.randomUUID()),
+            new StringDeserializer(),
+            new ByteArrayDeserializer())) {
+      List<TopicPartition> parts =
+          c.partitionsFor("transactions").stream()
+              .map(p -> new TopicPartition(p.topic(), p.partition()))
+              .toList();
+      c.assign(parts);
+      var since = new HashMap<TopicPartition, Long>();
+      parts.forEach(p -> since.put(p, sinceMs));
+      var offsets = c.offsetsForTimes(since);
+      var end = c.endOffsets(parts);
+      for (var p : parts) {
+        var o = offsets.get(p);
+        c.seek(p, o == null ? end.get(p) : o.offset());
+      }
+      while (parts.stream().anyMatch(p -> c.position(p) < end.get(p))) {
+        for (var r : c.poll(Duration.ofMillis(500))) {
+          try {
+            var e = dev.fraudguard.proto.v1.TransactionEvent.parseFrom(r.value());
+            if (e.hasShadow()) byTx.put(e.getTx().getTxId(), e.getShadow());
+          } catch (com.google.protobuf.InvalidProtocolBufferException ex) {
+            throw new IllegalStateException(ex);
+          }
+        }
+      }
+    }
+    return byTx;
   }
 
   /** Alertas do stream cujo event time é a partir de {@code sinceMs} (o histórico fica de fora). */

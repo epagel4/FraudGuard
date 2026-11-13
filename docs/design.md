@@ -83,7 +83,7 @@ sequenceDiagram
   E-->>D: score, ação, motivos
   D-->>C: APPROVE / REVIEW / DENY · score · motivos
   par fora do caminho de latência
-    D->>E: avaliar com o ruleset SHADOW (mesmas features)
+    D->>E: avaliar com o ruleset SHADOW (mesmas features; inline, < 1 µs, Fase 7)
     D->>K: send(transactions, key=cardId, tx + decisão + shadow) acks=all, idempotente
   end
 ```
@@ -189,7 +189,7 @@ message Reason { string rule_id = 1; int32 rule_version = 2; int32 points = 3; s
 | `profile-updates` | `customer_id` | compactado | stream-processor → redis-sink |
 | `rule-set-changes` | `"active"` / `"shadow"` | compactado | rules API → todas as instâncias (hot reload) |
 
-## 5. Regras sem deploy (visão geral; detalhes na Fase 9)
+## 5. Regras sem deploy (implementado na Fase 9: [runtime-rules.md](runtime-rules.md))
 
 1. O analista cria ou edita regras por `/v1/rules`, sempre como versão nova e imutável, e monta um **rule set** (snapshot).
 2. Ativa o rule set como `SHADOW` ou `ACTIVE`. A API grava no Postgres e publica a versão no tópico compactado `rule-set-changes`.

@@ -1,0 +1,6 @@
+{
+  "id": "amount-anomaly",
+  "description": "Valor muito acima da média do cliente (variante: z > 12, candidata em shadow)",
+  "when": { "gt": [ { "f": "customer.amount_zscore" }, { "v": 12.0 } ] },
+  "then": { "points": 400, "reason": "valor {customer.amount_zscore} desvios acima da média do cliente" }
+}

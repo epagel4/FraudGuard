@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 0,
   "thresholds": { "review": 400, "deny": 700 },
   "rules": [
     {

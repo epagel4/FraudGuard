@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /** As regras com estado do default-ruleset contra o script Lua num Redis real. */
-@SpringBootTest(properties = "fraudguard.grpc-port=0")
+@SpringBootTest(properties = {"fraudguard.grpc-port=0", "fraudguard.kafka.enabled=false"})
 class StatefulRulesTest extends RedisTestSupport {
 
   static final long MIN = 60_000;

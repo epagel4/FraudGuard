@@ -1,4 +1,4 @@
-# Infra local. Kafka (Fase 5), Redis (Fase 4); TimescaleDB entra na Fase 9.
+# Infra local: Redis (Fase 4), Kafka (Fase 5), TimescaleDB (Fase 9: regras versionadas).
 name: fraudguard
 services:
   redis:
@@ -31,4 +31,16 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
       interval: 3s
+      retries: 30
+
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg17
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_DB: fraudguard
+      POSTGRES_USER: fraudguard
+      POSTGRES_PASSWORD: fraudguard  # só local; em produção vem de secret
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraudguard -d fraudguard"]
+      interval: 2s
       retries: 30

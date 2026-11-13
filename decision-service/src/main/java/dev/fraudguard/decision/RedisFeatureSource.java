@@ -5,7 +5,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import dev.fraudguard.proto.v1.Channel;
 import dev.fraudguard.proto.v1.Transaction;
 import dev.fraudguard.rules.FeatureKey;
-import dev.fraudguard.rules.FeatureVector;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisNoScriptException;
@@ -140,7 +139,7 @@ public class RedisFeatureSource implements DisposableBean {
    * @param deadlineNanos prazo absoluto ({@link System#nanoTime()}) do cliente
    * @return true se o estado veio completo (modo FULL); false = decidir sem estado
    */
-  boolean fill(Transaction tx, FeaturePlan plan, FeatureVector v, long deadlineNanos) {
+  boolean fill(Transaction tx, FeaturePlan plan, Features v, long deadlineNanos) {
     long start = System.nanoTime();
     // 1 ms de reserva para avaliar e responder dentro do prazo do cliente
     long budget = Math.min(budgetNanos, deadlineNanos - start - 1_000_000);
@@ -212,7 +211,7 @@ public class RedisFeatureSource implements DisposableBean {
     return cached == null ? CompletableFuture.completedFuture(null) : cached;
   }
 
-  private static void setBlocked(FeatureVector v, String feature, CompletableFuture<Boolean> f) {
+  private static void setBlocked(Features v, String feature, CompletableFuture<Boolean> f) {
     // incompleto ou falhou = desconhecido (a regra não dispara)
     if (f.isDone() && !f.isCompletedExceptionally() && f.join() != null) v.set(feature, f.join());
   }
@@ -244,7 +243,7 @@ public class RedisFeatureSource implements DisposableBean {
     c.scriptLoad(script).thenAccept(s -> sha = s);
   }
 
-  private static void applyCard(List<Object> r, FeaturePlan plan, FeatureVector v) {
+  private static void applyCard(List<Object> r, FeaturePlan plan, Features v) {
     long[] w = plan.windowsMs();
     for (int i = 0; i < w.length; i++) {
       Duration d = Duration.ofMillis(w[i]);
@@ -258,12 +257,12 @@ public class RedisFeatureSource implements DisposableBean {
     v.set("card.flagged", "1".equals(r.get(g + 3)));
   }
 
-  private static void setIfPresent(FeatureVector v, String feature, String value) {
+  private static void setIfPresent(Features v, String feature, String value) {
     if (value != null && !value.isEmpty()) v.set(feature, Double.parseDouble(value));
   }
 
   private static void applyProfile(
-      List<io.lettuce.core.KeyValue<String, String>> p, Transaction tx, FeatureVector v) {
+      List<io.lettuce.core.KeyValue<String, String>> p, Transaction tx, Features v) {
     if (!p.get(0).hasValue()) return; // cliente sem perfil: z-score e contagem desconhecidos
     double n = Double.parseDouble(p.get(0).getValue());
     v.set("customer.tx_count", n);

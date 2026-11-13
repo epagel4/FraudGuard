@@ -62,11 +62,18 @@ final class Report {
       List<Labeled> txs,
       AtomicReferenceArray<Decision> decisions,
       Map<String, Set<AlertType>> alerts,
+      Map<String, Decision> shadow,
       int rate)
       throws IOException {
     var flaggedCm = new Cm();
     var denyCm = new Cm();
     var flaggedHealthy = new Cm(); // só decisões com estado: a qualidade das regras em si
+    var shadowHealthy = new Cm(); // o mesmo, para o rule set em shadow (mesmas transações)
+    var activeOnShadowed = new Cm(); // o ativo restrito às transações que o shadow também avaliou
+    var shadowDeny = new Cm();
+    var activeDenyOnShadowed = new Cm();
+    Map<String, long[]> shadowByRule = new TreeMap<>();
+    long shadowVersion = -1;
     Map<String, long[]> byKind =
         new java.util.LinkedHashMap<>(); // APPROVE, REVIEW, DENY, degradadas
     Map<String, long[]> byRule = new TreeMap<>(); // hits, hits em fraude, fraudes só por ela
@@ -101,6 +108,21 @@ final class Report {
           k[3]++;
         } else {
           flaggedHealthy.add(l.fraud(), flagged);
+          Decision sd = shadow.get(l.tx().getTxId());
+          if (sd != null) {
+            shadowVersion = sd.getRuleSetVersion();
+            shadowHealthy.add(l.fraud(), sd.getOutcome() != Outcome.APPROVE);
+            activeOnShadowed.add(l.fraud(), flagged);
+            shadowDeny.add(l.fraud(), sd.getOutcome() == Outcome.DENY);
+            activeDenyOnShadowed.add(l.fraud(), d.getOutcome() == Outcome.DENY);
+            for (Reason r : sd.getReasonsList()) {
+              long[] c =
+                  shadowByRule.computeIfAbsent(
+                      r.getRuleId() + " v" + r.getRuleVersion(), x -> new long[2]);
+              c[0]++;
+              if (l.fraud()) c[1]++;
+            }
+          }
         }
         if (l.fraud()) frauds++;
         for (Reason r : d.getReasonsList()) {
@@ -234,6 +256,32 @@ final class Report {
       w.printf(
           "Cartões com alerta do stream sem cenário de fraude: %,d (de %,d cartões com alerta).%n",
           falseAlerts, alerts.size());
+      if (shadowHealthy.tp + shadowHealthy.fp + shadowHealthy.fn + shadowHealthy.tn > 0) {
+        w.println();
+        w.printf(
+            "## Shadow: rule set v%d contra o ativo (mesmas transações, só decisões com estado)%n%n",
+            shadowVersion);
+        w.println(
+            "| rule set | critério | VP | FP | FN | precisão | recall | taxa de falso positivo |");
+        w.println("|---|---|---|---|---|---|---|---|");
+        var srows = new java.util.LinkedHashMap<String, Cm>();
+        srows.put("ativo | sinalizada", activeOnShadowed);
+        srows.put("shadow | sinalizada", shadowHealthy);
+        srows.put("ativo | negada", activeDenyOnShadowed);
+        srows.put("shadow | negada", shadowDeny);
+        srows.forEach(
+            (k, c) ->
+                w.printf(
+                    "| %s | %,d | %,d | %,d | %s | %s | %s |%n",
+                    k, c.tp, c.fp, c.fn, pct(c.precision()), pct(c.recall()), pct2(c.fpr())));
+        w.println();
+        w.println("| regra (shadow) | disparos | em fraude | precisão |");
+        w.println("|---|---|---|---|");
+        shadowByRule.forEach(
+            (rule, c) ->
+                w.printf(
+                    "| `%s` | %,d | %,d | %s |%n", rule, c[0], c[1], pct((double) c[1] / c[0])));
+      }
     }
   }
 

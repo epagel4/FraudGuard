@@ -26,7 +26,6 @@ abstract class RedisTestSupport {
     // container no Docker Desktop: a primeira chamada de cada teste pode passar de 5 ms
     r.add("fraudguard.redis.timeout", () -> "200ms");
     r.add("fraudguard.default-deadline", () -> "1s");
-    r.add("fraudguard.kafka.enabled", () -> "false");
   }
 
   static RedisCommands<String, String> redisCli(GenericContainer<?> c) {
