@@ -30,7 +30,7 @@ A DSL lê melhor, mas acrescenta um parser e uma gramática a manter sem melhora
     "outcome": "REVIEW",            // opcional: piso mínimo da decisão quando a regra dispara
     "reason": "…{feature}…"         // mensagem com interpolação de features
   },
-  "requires": ["redis"]             // opcional: a regra é ignorada em modo degradado (sem estado)
+  "requires": ["redis"]             // opcional: o motor já infere "redis" quando a regra usa feature com estado
 }
 ```
 
@@ -128,5 +128,23 @@ O `customer.amount_zscore` só é calculado com histórico suficiente (n ≥ 10)
 - **Validação no cadastro:** feature desconhecida, tipo incompatível (`gt` sobre texto), janela fora do intervalo permitido, profundidade acima de 8 ou mais de 64 nós → a regra é recusada, com o caminho JSON do erro.
 - **Determinismo:** as mesmas features sempre dão a mesma decisão. Testes de propriedade (jqwik) cobrem isso.
 - **Comparação com `null`** é sempre falsa; `not(null)` também é falsa, e nunca vira verdadeira por engano.
-- **Modo degradado:** regras com `requires: ["redis"]` são puladas, sem exceção, quando não há estado.
+- **Modo degradado:** regras que usam alguma feature com estado (marcadas no catálogo), ou que declaram `requires: ["redis"]`, são puladas sem exceção quando não há estado, e a decisão mínima passa a ser REVIEW.
 - **Monotonicidade do score:** acrescentar uma regra que dispara nunca diminui o score. Também verificado por teste de propriedade.
+
+## Implementação (módulo `rules-engine`)
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Catálogo | `FeatureCatalog` | features permitidas, tipo, se têm estado e se exigem janela |
+| Parser e validador | `RuleParser` | JSON → AST tipada; acumula todos os problemas com o caminho JSON; limites de profundidade (8), de nós (64), de regras (500) e de tamanho de lista (256) |
+| Compilador | `RuleCompiler` | AST → closures `Cond` com índices de array fixos; lógica de três valores (Kleene) |
+| Avaliador | `CompiledRuleSet.evaluate` | soma, teto, limiares, pisos e motivos ordenados; modos `FULL` e `STATELESS` |
+
+| Teste | Prova |
+|---|---|
+| `DocsExamplesTest` | os 3 exemplos **deste arquivo** são extraídos do Markdown, compilados e avaliados em cenários; documentação inválida quebra o build |
+| `RuleValidationTest` | 22 entradas inválidas (em tabela) recusadas com caminho e mensagem exatos; todos os erros reportados de uma vez; limites de custo |
+| `EvaluationTest` | teto do score, limiares, pisos, ordem dos motivos, modo degradado, operadores de todos os tipos |
+| `RuleEngineProperties` (jqwik) | o compilador equivale a um interpretador de referência ingênuo em ASTs aleatórias com valores desconhecidos (2.000 casos); dupla negação; De Morgan; determinismo; score em [0, 1000]; monotonicidade (regra a mais nunca reduz score nem decisão); modo degradado como subconjunto, nunca APPROVE |
+
+As propriedades foram verificadas por mutação: quebrar o `not` (desconhecido virando falso) ou o `all` (desconhecido virando verdadeiro) faz duas propriedades falharem.
