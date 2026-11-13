@@ -29,6 +29,12 @@ Quem chama o endpoint síncrono é um sistema de autorização (adquirente ou PS
 
 Hipótese: o gRPC tem p99 menor e mais throughput por núcleo do que o REST na mesma carga, principalmente pela multiplexação e pelo protobuf. A Fase 3 mede os dois com o mesmo script k6, na mesma taxa e na mesma máquina, e este ADR é atualizado com a tabela. Se a diferença for desprezível, isso também vira conclusão registrada.
 
+## Resultado da Fase 3 (detalhes em [performance.md](../performance.md#fase-3-baseline-do-caminho-síncrono-sem-redis))
+
+- **A 2.000 req/s (meta), não há diferença que importe:** mesmo custo de CPU (0,2 núcleo), mesmo p50 (0,16 ms) e p99 entre 1 e 20 ms nos dois, dentro da variação entre execuções. **A hipótese não se confirmou nessa carga.**
+- **Em sobrecarga** (20.000 req/s com geradores nativos), o gRPC limita o throughput e mantém p99 de 43 ms; o REST enfileira até p99 de 1 s.
+- **A decisão se mantém:** o `.proto` continua sendo o contrato canônico, por deadline nativo, código gerado e compatibilidade por número de campo. O argumento de performance fica suspenso até a Fase 7, que investiga o limite acima de 10.000 req/s.
+
 ## Consequências
 
 - São duas bordas para manter e testar. Um teste de contrato garante que a mesma transação produz a mesma `Decision` nas duas.

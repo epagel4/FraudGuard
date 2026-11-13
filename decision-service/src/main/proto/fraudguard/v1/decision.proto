@@ -1,0 +1,60 @@
+// Contrato canônico da decisão síncrona (ADR-0001). O JSON do REST espelha estes campos.
+// Nunca reutilize o número de um campo removido: marque-o como reserved.
+syntax = "proto3";
+
+package fraudguard.v1;
+
+option java_multiple_files = true;
+option java_package = "dev.fraudguard.proto.v1";
+
+service DecisionService {
+  rpc Evaluate(Transaction) returns (Decision);
+}
+
+enum Channel {
+  CHANNEL_UNSPECIFIED = 0;
+  POS = 1;
+  ECOMMERCE = 2;
+  ATM = 3;
+}
+
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  APPROVE = 1;
+  REVIEW = 2;
+  DENY = 3;
+}
+
+message Transaction {
+  string tx_id = 1;          // chave de idempotência
+  string card_id = 2;        // token do cartão, nunca o PAN
+  string customer_id = 3;
+  string merchant_id = 4;
+  int32 mcc = 5;
+  int64 amount_minor = 6;    // centavos
+  string currency = 7;       // ISO 4217
+  int64 event_time_ms = 8;
+  double lat = 9;
+  double lon = 10;
+  string country = 11;       // ISO 3166-1 alpha-2
+  string device_id = 12;
+  string ip = 13;
+  Channel channel = 14;
+}
+
+message Reason {
+  string rule_id = 1;
+  int32 rule_version = 2;
+  int32 points = 3;
+  string message = 4;
+}
+
+message Decision {
+  string tx_id = 1;
+  Outcome outcome = 2;
+  int32 score = 3;
+  repeated Reason reasons = 4;
+  int64 rule_set_version = 5;
+  bool degraded = 6;
+  int32 evaluation_micros = 7;
+}

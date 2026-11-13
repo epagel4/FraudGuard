@@ -1,0 +1,16 @@
+spring:
+  application.name: decision-service
+  threads.virtual.enabled: true   # Tomcat em virtual threads (ADR-0001; comparação na Fase 8)
+  main.banner-mode: off
+
+server:
+  port: 8080
+
+management:
+  endpoints.web.exposure.include: health,prometheus,info
+  metrics.tags.application: decision-service
+
+fraudguard:
+  grpc-port: 9090
+
+logging.level.root: INFO

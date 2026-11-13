@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "thresholds": { "review": 400, "deny": 700 },
+  "rules": [
+    {
+      "id": "blocked-device",
+      "description": "Dispositivo em lista de bloqueio",
+      "when": { "eq": [ { "f": "device.blocked" }, { "v": true } ] },
+      "then": { "points": 1000, "outcome": "DENY", "reason": "dispositivo bloqueado" }
+    },
+    {
+      "id": "blocked-ip",
+      "description": "IP em lista de bloqueio",
+      "when": { "eq": [ { "f": "ip.blocked" }, { "v": true } ] },
+      "then": { "points": 700, "outcome": "DENY", "reason": "IP bloqueado" }
+    },
+    {
+      "id": "high-amount",
+      "description": "Valor absoluto alto",
+      "when": { "gt": [ { "f": "tx.amount" }, { "v": 5000 } ] },
+      "then": { "points": 300, "reason": "valor alto: {tx.amount}" }
+    },
+    {
+      "id": "risky-mcc-night",
+      "description": "MCC de risco (quasi-cash, apostas, transferência) de madrugada",
+      "when": {
+        "all": [
+          { "in": [ { "f": "tx.mcc" }, { "v": [4829, 6051, 7995] } ] },
+          { "between": [ { "f": "tx.hour" }, { "v": 0 }, { "v": 5 } ] }
+        ]
+      },
+      "then": { "points": 250, "reason": "MCC {tx.mcc} às {tx.hour}h (UTC)" }
+    },
+    {
+      "id": "velocity-card-10m",
+      "description": "Rajada de transações no mesmo cartão",
+      "when": { "gt": [ { "f": "card.count", "window": "PT10M" }, { "v": 5 } ] },
+      "then": { "points": 350, "reason": "{card.count} transações do cartão em 10 min" }
+    },
+    {
+      "id": "impossible-travel",
+      "description": "Duas compras presenciais a uma velocidade acima de avião comercial",
+      "when": {
+        "all": [
+          { "gt": [ { "f": "card.geo_speed_kmh" }, { "v": 900 } ] },
+          { "gt": [ { "f": "card.km_from_last" }, { "v": 100 } ] },
+          { "in": [ { "f": "tx.channel" }, { "v": ["POS", "ATM"] } ] }
+        ]
+      },
+      "then": {
+        "points": 600,
+        "outcome": "REVIEW",
+        "reason": "{card.km_from_last} km em {card.minutes_since_last} min ({card.geo_speed_kmh} km/h)"
+      }
+    },
+    {
+      "id": "new-device-high-value",
+      "description": "Valor fora do padrão do cliente em dispositivo nunca visto",
+      "when": {
+        "all": [
+          { "eq": [ { "f": "device.is_new" }, { "v": true } ] },
+          { "any": [
+            { "gt": [ { "f": "tx.amount" }, { "v": 2000 } ] },
+            { "gt": [ { "f": "customer.amount_zscore" }, { "v": 3.0 } ] }
+          ] }
+        ]
+      },
+      "then": { "points": 450, "reason": "dispositivo novo e valor {tx.amount} ({customer.amount_zscore} desvios da média)" }
+    },
+    {
+      "id": "amount-anomaly",
+      "description": "Valor muito acima da média do cliente",
+      "when": { "gt": [ { "f": "customer.amount_zscore" }, { "v": 4.0 } ] },
+      "then": { "points": 400, "reason": "valor {customer.amount_zscore} desvios acima da média do cliente" }
+    },
+    {
+      "id": "card-flagged",
+      "description": "Cartão marcado pelo processamento assíncrono",
+      "when": { "eq": [ { "f": "card.flagged" }, { "v": true } ] },
+      "then": { "points": 500, "outcome": "REVIEW", "reason": "cartão sob revisão (alerta assíncrono)" }
+    }
+  ]
+}
