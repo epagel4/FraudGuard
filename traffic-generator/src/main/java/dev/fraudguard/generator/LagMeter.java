@@ -63,5 +63,39 @@ final class LagMeter {
     }
   }
 
+  /** Espera o atraso de cada grupo zerar em tudo o que ele lê (sem imprimir a cada segundo). */
+  static void awaitDrained(String bootstrap, java.time.Duration max, String... groups)
+      throws Exception {
+    try (Admin admin = Admin.create(Map.of("bootstrap.servers", bootstrap))) {
+      long deadline = System.nanoTime() + max.toNanos();
+      for (String g : groups) {
+        long lag;
+        do {
+          var committed = admin.listConsumerGroupOffsets(g).partitionsToOffsetAndMetadata().get();
+          var ends =
+              admin
+                  .listOffsets(
+                      committed.keySet().stream()
+                          .collect(Collectors.toMap(tp -> tp, tp -> OffsetSpec.latest())))
+                  .all()
+                  .get();
+          lag =
+              committed.isEmpty()
+                  ? 1
+                  : committed.entrySet().stream()
+                      .filter(e -> e.getValue() != null)
+                      .mapToLong(
+                          e -> Math.max(0, ends.get(e.getKey()).offset() - e.getValue().offset()))
+                      .sum();
+          if (lag > 0) {
+            if (System.nanoTime() > deadline)
+              throw new IllegalStateException(g + " com atraso " + lag);
+            Thread.sleep(1000);
+          }
+        } while (lag > 0);
+      }
+    }
+  }
+
   private LagMeter() {}
 }

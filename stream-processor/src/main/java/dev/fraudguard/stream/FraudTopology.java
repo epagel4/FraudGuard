@@ -4,6 +4,7 @@ import dev.fraudguard.proto.v1.AlertType;
 import dev.fraudguard.proto.v1.Channel;
 import dev.fraudguard.proto.v1.CustomerProfile;
 import dev.fraudguard.proto.v1.FraudAlert;
+import dev.fraudguard.proto.v1.Outcome;
 import dev.fraudguard.proto.v1.Transaction;
 import dev.fraudguard.proto.v1.TransactionEvent;
 import java.time.Duration;
@@ -71,13 +72,13 @@ public final class FraudTopology {
 
   public static Topology build(Config cfg) {
     var b = new StreamsBuilder();
-    KStream<String, Transaction> txs =
-        b.stream(TRANSACTIONS, Consumed.with(Serdes.String(), EVENT))
-            .mapValues(TransactionEvent::getTx);
+    KStream<String, TransactionEvent> events =
+        b.stream(TRANSACTIONS, Consumed.with(Serdes.String(), EVENT));
+    KStream<String, Transaction> txs = events.mapValues(TransactionEvent::getTx);
 
     velocity(b, txs, cfg);
     geovelocity(b, txs, cfg);
-    profiles(txs);
+    profiles(events);
     return b.build();
   }
 
@@ -207,17 +208,24 @@ public final class FraudTopology {
 
   // ---- perfil -----------------------------------------------------------------------------------
 
-  private static void profiles(KStream<String, Transaction> txs) {
-    txs.filter((card, tx) -> !tx.getCustomerId().isEmpty())
-        .map((card, tx) -> KeyValue.pair(tx.getCustomerId(), tx))
+  private static void profiles(KStream<String, TransactionEvent> events) {
+    events
+        .filter((card, e) -> !e.getTx().getCustomerId().isEmpty())
+        .map((card, e) -> KeyValue.pair(e.getTx().getCustomerId(), e))
         .groupByKey(
-            Grouped.<String, Transaction>as("by-customer")
+            Grouped.<String, TransactionEvent>as("by-customer")
                 .withKeySerde(Serdes.String())
-                .withValueSerde(TX))
+                .withValueSerde(EVENT))
         .aggregate(
             CustomerProfile::getDefaultInstance,
-            (customer, tx, p) ->
-                Welford.add(p, customer, tx.getAmountMinor() / 100.0, tx.getDeviceId()),
+            (customer, e, p) ->
+                Welford.add(
+                    p,
+                    customer,
+                    e.getTx().getAmountMinor() / 100.0,
+                    e.getTx().getDeviceId(),
+                    // sem decisão = carga histórica (legítima por construção)
+                    !e.hasDecision() || e.getDecision().getOutcome() == Outcome.APPROVE),
             Materialized.<String, CustomerProfile, KeyValueStore<Bytes, byte[]>>as("profiles")
                 .withKeySerde(Serdes.String())
                 .withValueSerde(PROFILE))

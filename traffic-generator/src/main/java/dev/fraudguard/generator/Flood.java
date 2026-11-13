@@ -19,8 +19,17 @@ final class Flood {
   static final long EVENT_TIME_STEP_US = 500; // 2.000 tx/s em event time
 
   static void run(String bootstrap, long events, int cards) throws Exception {
+    run(
+        bootstrap,
+        events,
+        cards,
+        System.currentTimeMillis() - events * EVENT_TIME_STEP_US / 1000,
+        EVENT_TIME_STEP_US);
+  }
+
+  /** Eventos em ordem de event time a partir de {@code t0}, um a cada {@code stepUs}. */
+  static void run(String bootstrap, long events, int cards, long t0, long stepUs) throws Exception {
     var gen = new Synthetic(cards, 42);
-    long t0 = System.currentTimeMillis() - events * EVENT_TIME_STEP_US / 1000;
     long start = System.nanoTime();
     try (var p =
         new KafkaProducer<>(
@@ -40,7 +49,7 @@ final class Flood {
             new StringSerializer(),
             new ByteArraySerializer())) {
       for (long i = 0; i < events; i++) {
-        Transaction tx = gen.next(i, t0 + i * EVENT_TIME_STEP_US / 1000);
+        Transaction tx = gen.next(i, t0 + i * stepUs / 1000);
         p.send(
             new ProducerRecord<>(
                 "transactions",

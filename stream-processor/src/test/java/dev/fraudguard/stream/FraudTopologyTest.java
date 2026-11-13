@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.within;
 import dev.fraudguard.proto.v1.AlertType;
 import dev.fraudguard.proto.v1.Channel;
 import dev.fraudguard.proto.v1.CustomerProfile;
+import dev.fraudguard.proto.v1.Decision;
 import dev.fraudguard.proto.v1.FraudAlert;
+import dev.fraudguard.proto.v1.Outcome;
 import dev.fraudguard.proto.v1.Transaction;
 import dev.fraudguard.proto.v1.TransactionEvent;
 import java.time.Instant;
@@ -154,6 +156,22 @@ class FraudTopologyTest {
     send(tx("c1", T0 + 180 * MIN).setChannel(Channel.POS).setLat(-23.56).setLon(-46.64));
     // compara com São Paulo (a posição mais nova), não com Lisboa
     assertThat(alertsOf(AlertType.IMPOSSIBLE_TRAVEL)).isEmpty();
+  }
+
+  @Test
+  void deviceOfANonApprovedTransactionIsNotLearned() {
+    send(tx("c1", T0).setDeviceId("dev-a"));
+    Transaction fraud = tx("c1", T0 + MIN).setDeviceId("dev-fraudster").build();
+    in.pipeInput(
+        "c1",
+        TransactionEvent.newBuilder()
+            .setTx(fraud)
+            .setDecision(Decision.newBuilder().setOutcome(Outcome.DENY))
+            .build(),
+        Instant.ofEpochMilli(fraud.getEventTimeMs()));
+    CustomerProfile p = profiles.readKeyValuesToMap().get("cust-c1");
+    assertThat(p.getN()).isEqualTo(2); // o valor entra na média
+    assertThat(p.getDevicesList()).containsExactly("dev-a"); // o dispositivo, não
   }
 
   @Test

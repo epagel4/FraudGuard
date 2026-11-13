@@ -25,12 +25,32 @@ final class Synthetic {
   }
 
   Transaction next(long id, long eventTimeMs) {
-    int card = rnd.nextInt(cards);
+    return forCard(rnd.nextInt(cards), id, eventTimeMs).build();
+  }
+
+  /** Valor típico do cliente, em unidade da moeda: estável por cliente, entre 20 e 420. */
+  static double typical(int customer) {
+    return 20 + Math.floorMod(customer * 2654435761L, 400);
+  }
+
+  static double[] home(int customer) {
+    return CITIES[customer % CITIES.length];
+  }
+
+  int cards() {
+    return cards;
+  }
+
+  SplittableRandom rnd() {
+    return rnd;
+  }
+
+  /** Transação legítima do cartão: valor lognormal em torno do típico, dispositivo conhecido. */
+  Transaction.Builder forCard(int card, long id, long eventTimeMs) {
     int customer = card / 2;
-    // valor típico do cliente (estável por cliente) × ruído lognormal
-    double typical = 20 + (Math.floorMod(customer * 2654435761L, 400));
-    long cents = Math.max(100, Math.round(typical * Math.exp(rnd.nextGaussian() * 0.6) * 100));
-    double[] city = CITIES[customer % CITIES.length];
+    long cents =
+        Math.max(100, Math.round(typical(customer) * Math.exp(rnd.nextGaussian() * 0.6) * 100));
+    double[] city = home(customer);
     Channel ch =
         rnd.nextInt(10) < 6 ? Channel.ECOMMERCE : (rnd.nextInt(10) < 9 ? Channel.POS : Channel.ATM);
     return Transaction.newBuilder()
@@ -47,7 +67,6 @@ final class Synthetic {
         .setCountry("BR")
         .setDeviceId("dev-" + customer + "-" + rnd.nextInt(3))
         .setIp("10." + (customer % 250) + "." + rnd.nextInt(250) + ".1")
-        .setChannel(ch)
-        .build();
+        .setChannel(ch);
   }
 }

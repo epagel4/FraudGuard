@@ -6,6 +6,7 @@ plugins {
 dependencies {
     implementation(project(":contracts"))
     implementation("org.apache.kafka:kafka-clients")
+    implementation(libs.grpc.netty.shaded)
     runtimeOnly("org.slf4j:slf4j-simple")
 }
 

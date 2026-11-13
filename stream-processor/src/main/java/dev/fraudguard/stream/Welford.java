@@ -11,13 +11,19 @@ final class Welford {
 
   static final int MAX_DEVICES = 50;
 
-  static CustomerProfile add(CustomerProfile p, String customerId, double amount, String device) {
+  /**
+   * @param learnDevice false quando a transação não foi aprovada: o dispositivo de um fraudador não
+   *     pode virar "conhecido" (medido na Fase 6: 16,5 % das contas tomadas eram aprovadas na
+   *     segunda compra porque o perfil já tinha aprendido o dispositivo da primeira)
+   */
+  static CustomerProfile add(
+      CustomerProfile p, String customerId, double amount, String device, boolean learnDevice) {
     long n = p.getN() + 1;
     double delta = amount - p.getMean();
     double mean = p.getMean() + delta / n;
     double m2 = p.getM2() + delta * (amount - mean);
     var b = p.toBuilder().setCustomerId(customerId).setN(n).setMean(mean).setM2(m2);
-    if (!device.isEmpty()) {
+    if (learnDevice && !device.isEmpty()) {
       var devices = new ArrayList<>(p.getDevicesList());
       devices.remove(device);
       devices.add(device);
