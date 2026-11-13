@@ -1,3 +1,4 @@
 smoke*
 *.log
 *.jsonl
+*.collapsed

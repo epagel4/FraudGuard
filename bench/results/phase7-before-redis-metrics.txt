@@ -1,0 +1,6 @@
+fraudguard_redis_total{application="decision-service",result="circuit_open"} 27874.0
+fraudguard_redis_total{application="decision-service",result="disconnected"} 0.0
+fraudguard_redis_total{application="decision-service",result="error"} 0.0
+fraudguard_redis_total{application="decision-service",result="no_budget"} 0.0
+fraudguard_redis_total{application="decision-service",result="ok"} 296077.0
+fraudguard_redis_total{application="decision-service",result="timeout"} 14994.0

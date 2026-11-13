@@ -1,0 +1,99 @@
+## jfr view allocation-by-class
+
+                                                                      Allocation by Class
+
+Object Type                                                                                                                                 Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+byte[]                                                                                                                                                    7,69%
+java.lang.Object[]                                                                                                                                        6,96%
+jdk.internal.vm.StackChunk                                                                                                                                6,60%
+io.lettuce.core.protocol.LatencyMeteredCommand                                                                                                            5,61%
+java.lang.String                                                                                                                                          5,28%
+io.lettuce.core.protocol.CommandArgs$KeyArgument                                                                                                          4,24%
+org.apache.kafka.clients.producer.internals.FutureRecordMetadata                                                                                          3,48%
+java.util.concurrent.CompletableFuture$Signaller                                                                                                          3,25%
+java.lang.ThreadLocal$ThreadLocalMap$Entry                                                                                                                3,14%
+long[]                                                                                                                                                    2,61%
+org.apache.kafka.clients.producer.KafkaProducer$ClusterAndWaitTime                                                                                        2,00%
+java.util.ArrayList$Itr                                                                                                                                   1,94%
+io.grpc.netty.shaded.io.netty.channel.DefaultChannelPromise                                                                                               1,80%
+io.grpc.netty.shaded.io.netty.handler.codec.http2.Http2CodecUtil$SimpleChannelPromiseAggregator                                                           1,69%
+int[]                                                                                                                                                     1,66%
+java.nio.DirectByteBuffer                                                                                                                                 1,61%
+java.lang.VirtualThread                                                                                                                                   1,29%
+io.grpc.netty.shaded.io.grpc.netty.NettyWritableBufferAllocator                                                                                           1,17%
+io.grpc.netty.shaded.io.grpc.netty.GrpcHttp2OutboundHeaders$Itr                                                                                           1,16%
+io.grpc.Deadline                                                                                                                                          1,15%
+## jfr view allocation-by-site
+
+                                                                       Allocation by Site
+
+Method                                                                                                                                      Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+jdk.internal.vm.Continuation.doYield()                                                                                                                    6,60%
+io.lettuce.core.protocol.CommandHandler.potentiallyWrapLatencyCommand(RedisCommand)                                                                       5,61%
+io.lettuce.core.protocol.CommandArgs$KeyArgument.of(Object, RedisCodec)                                                                                   4,24%
+org.apache.kafka.clients.producer.internals.ProducerBatch.tryAppend(long, byte[], byte[], Header[], Callback, long)                                       3,54%
+java.lang.ThreadLocal$ThreadLocalMap.<init>(ThreadLocal, Object)                                                                                          3,49%
+com.google.protobuf.Utf8$ServerProcessor.decodeUtf8(byte[], int, int)                                                                                     3,45%
+java.util.concurrent.CompletableFuture.timedGet(long)                                                                                                     3,27%
+java.util.ArrayList.<init>(int)                                                                                                                           2,38%
+java.util.Arrays.copyOfRangeByte(byte[], int, int)                                                                                                        2,08%
+java.lang.invoke.DirectMethodHandle.allocateInstance(Object)                                                                                              2,04%
+com.github.benmanes.caffeine.cache.BoundedLocalCache.refreshIfNeeded(Node, long)                                                                          2,01%
+org.apache.kafka.clients.producer.KafkaProducer.waitOnMetadata(String, Integer, long, long)                                                               2,00%
+java.util.ArrayList.iterator()                                                                                                                            1,94%
+java.util.ArrayDeque.<init>()                                                                                                                             1,78%
+java.lang.Throwable.fillInStackTrace(int)                                                                                                                 1,73%
+io.grpc.netty.shaded.io.netty.handler.codec.http2.DefaultHttp2FrameWriter.writeHeadersInternal(...)                                                       1,53%
+io.grpc.netty.shaded.io.netty.channel.AbstractChannelHandlerContext.newPromise()                                                                          1,39%
+java.util.regex.Matcher.<init>(Pattern, CharSequence)                                                                                                     1,36%
+java.lang.Long.toString(long)                                                                                                                             1,33%
+java.lang.ThreadBuilders.newVirtualThread(Executor, String, int, Runnable)                                                                                1,29%
+## jfr view hot-methods
+
+                                                              Java Methods that Executes the Most
+
+Method                                                                                                                                          Samples Percent
+----------------------------------------------------------------------------------------------------------------------------------------------- ------- -------
+java.util.concurrent.ConcurrentHashMap.transfer(ConcurrentHashMap$Node[], ConcurrentHashMap$Node[])                                                   5   1,52%
+io.lettuce.core.protocol.CommandHandler.addToStack(RedisCommand, ChannelPromise)                                                                      5   1,52%
+io.grpc.netty.shaded.io.netty.channel.AbstractChannelHandlerContext.executor()                                                                        4   1,22%
+java.util.concurrent.ConcurrentHashMap.get(Object)                                                                                                    4   1,22%
+io.lettuce.core.protocol.SharedLock.incrementWriters()                                                                                                4   1,22%
+java.util.concurrent.ConcurrentHashMap.tabAt(ConcurrentHashMap$Node[], int)                                                                           4   1,22%
+org.apache.kafka.clients.producer.KafkaProducer.doSend(ProducerRecord, Callback)                                                                      3   0,91%
+java.lang.invoke.LambdaForm$MH.0x000000980101b800.invoke(Object, Object, Object)                                                                      3   0,91%
+io.grpc.netty.shaded.io.netty.buffer.AbstractReferenceCountedByteBuf.isAccessible()                                                                   3   0,91%
+io.grpc.netty.shaded.io.grpc.netty.GrpcHttp2HeadersUtils$GrpcHttp2InboundHeaders.equals(AsciiString, AsciiString)                                     3   0,91%
+io.netty.channel.AbstractChannelHandlerContext.executor()                                                                                             3   0,91%
+java.util.ArrayList.<init>(int)                                                                                                                       3   0,91%
+java.lang.Class.cast(Object)                                                                                                                          3   0,91%
+org.apache.kafka.clients.producer.internals.RecordAccumulator.append(...)                                                                             3   0,91%
+io.grpc.netty.shaded.io.netty.handler.codec.ByteToMessageDecoder.decodeRemovalReentryProtection(ChannelHandlerContext, ByteBuf, List)                 3   0,91%
+java.util.concurrent.CompletableFuture.bipush(CompletableFuture, CompletableFuture$BiCompletion)                                                      2   0,61%
+io.netty.util.internal.shaded.org.jctools.queues.BaseMpscLinkedArrayQueue.poll()                                                                      2   0,61%
+java.util.concurrent.atomic.Striped64$Cell.cas(long, long)                                                                                            2   0,61%
+io.grpc.netty.shaded.io.netty.util.internal.shaded.org.jctools.queues.unpadded.MpscUnpaddedArrayQueue.poll()                                          2   0,61%
+io.netty.util.internal.InternalThreadLocalMap.get()                                                                                                   2   0,61%
+## jfr view gc-pauses
+
+GC Pauses
+---------
+
+Total Pause Time: 259 ms
+
+Number of Pauses: 7
+
+Minimum Pause Time: 0,111 ms
+
+Median Pause Time: 43,8 ms
+
+Average Pause Time: 37,0 ms
+
+P90 Pause Time: 57,0 ms
+
+P95 Pause Time: 57,0 ms
+
+P99 Pause Time: 57,0 ms
+

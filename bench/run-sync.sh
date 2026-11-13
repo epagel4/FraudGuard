@@ -16,7 +16,7 @@ HEAP=${HEAP:-1g}
 JAR=$(ls decision-service/build/libs/decision-service*.jar | grep -v -- -jmh | head -1)
 
 # shellcheck disable=SC2086
-java -Xms$HEAP -Xmx$HEAP ${JAVA_OPTS:-} -jar "$JAR" --logging.level.root=WARN ${APP_ARGS:-} >"$OUT/$LABEL-app.log" 2>&1 &
+java -Xms$HEAP -Xmx$HEAP ${JAVA_OPTS:-} -Xlog:gc:file="$OUT/$LABEL-gc.log":uptime -jar "$JAR" --logging.level.root=WARN ${APP_ARGS:-} >"$OUT/$LABEL-app.log" 2>&1 &
 APP=$!
 trap 'kill $APP 2>/dev/null; wait $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -sf localhost:8080/actuator/health >/dev/null && break; sleep 1; done
@@ -67,6 +67,20 @@ expected = int(dur[:-1]) * (60 if dur.endswith("m") else 1)
 # suspensão da máquina (tampa fechada) estica a medição: o resultado não vale
 if wall > expected * 1.1 + 5:
     ok = f"INVÁLIDA: {wall}s em vez de {expected}s"
+# suspensões curtas (DarkWake de madrugada) quase não esticam a medição, mas derrubam a CPU:
+# qualquer Sleep no log de energia dentro da janela invalida o resultado
+import datetime, subprocess
+log = subprocess.run(["pmset", "-g", "log"], capture_output=True, text=True).stdout
+for line in log.splitlines():
+    if " Sleep  " not in line and " DarkWake " not in line:
+        continue
+    try:
+        ts = datetime.datetime.strptime(line[:25], "%Y-%m-%d %H:%M:%S %z").timestamp()
+    except ValueError:
+        continue
+    if int(t0) <= ts <= int(t1):
+        ok = "INVÁLIDA: máquina suspensa (pmset)"
+        break
 fmt = lambda v: f"{v:.2f} ms"
 print(f"| {p} ({ok}) | {it['rate']:.0f} | {fmt(d['med'])} | {fmt(d['p(90)'])} | {fmt(d['p(99)'])} | {fmt(d['p(99.9)'])} | {fmt(d['max'])} "
       f"| {checks['fails']} / {dropped} | {deg} | {(float(a1)-float(a0))/wall:.2f} | {(float(k1)-float(k0))/(wall-2):.2f} |")

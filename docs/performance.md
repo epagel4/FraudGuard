@@ -188,3 +188,60 @@ O Redis, materializado pelo sink, termina com a mesma versão.
 - evento atrasado compara, mas não move o cartão;
 - o perfil Welford bate com média e variância em duas passadas (erro relativo < 1e-9);
 - só os 50 dispositivos mais recentes são mantidos.
+
+## Fase 7: otimização guiada por perfil (parcial)
+
+> **Estado:** os números de **alocação** abaixo são válidos (não dependem da velocidade da máquina). As medições de **latência, pausas e decisões degradadas** antes/depois ficaram pendentes: a máquina estava com 11,9 GB de swap em uso (emulador Android + Docker), com pausas de GC de até 1,7 s nas duas configurações. Serão refeitas com a máquina livre, junto com a Fase 8.
+
+**Ferramentas** (`bench/profile-sync.sh <rótulo>`): async-profiler 4.6 (CPU a cada 1 ms e alocação, saída *collapsed* → SVG com `flamegraph.pl`), JFR (`settings=profile`, `jfr view allocation-by-site/hot-methods/gc-pauses`) e log de GC, sob 2.000 req/s gRPC. Resumo por componente: `bench/flame-breakdown.py`. Taxa de alocação a partir do log de GC: `bench/gc-summary.py`.
+
+### Gargalo nº 1: o producer Kafka alocava ~100 KB por decisão (corrigido)
+
+| evidência | antes |
+|---|---|
+| JFR, alocação por local | `Lz4BlockOutputStream.<init>`: **37 %** de toda a alocação |
+| async-profiler, alocação por componente | compressão LZ4 do producer: **68 %** ([flame graph](flamegraphs/phase7-before-alloc.svg)) |
+| log de GC | 236 MB/s a 2.000 req/s ≈ **121 KB por decisão**; 24 coletas/min |
+
+**Causa:** com `linger.ms=5` e chaves espalhadas em 12 partições, cada lote tem 1 ou 2 registros, e cada lote novo com `compression.type=lz4` abre um compressor com buffers de 64 KB.
+
+`KafkaPublishBenchmark` (`./gradlew :decision-service:jmh -Pjmh.includes=KafkaPublish -Pjmh.prof=gc`), no ritmo do serviço (~2.000 eventos/s):
+
+| compressão | linger | alocação por evento |
+|---|---|---|
+| lz4 | 5 ms (antes) | **102.699 B** |
+| lz4 | 50 ms | 25.093 B |
+| none | 5 ms | 4.851 B |
+| **none** | **50 ms (adotado)** | **1.407 B** (−98,6 %) |
+
+O evento tem ~250 B e não ganha com compressão. O caminho é assíncrono, então 50 ms a mais de linger não afetam a resposta. A configuração ficou em `fraudguard.kafka.compression` / `linger-ms`.
+
+**No serviço inteiro** (log de GC, mesma carga): de ~100–121 KB para **~21–38 KB por decisão**, e de ~20–24 para ~8–12 coletas por minuto ([flame graph depois](flamegraphs/phase7-after-kafka-alloc.svg)). O efeito em p99 e pausas fica pendente (ver o estado acima).
+
+### Medido e descartado: espera no Redis
+
+`RedisWaitBenchmark` testou o que o perfil apontou no acesso ao Redis: o coletor de latência por comando do Lettuce (ligado por padrão) e a espera com `CompletableFuture.allOf`.
+
+| coletor de latência | espera | alocação/op |
+|---|---|---|
+| ligado | `allOf` (atual) | 6.509 B |
+| desligado | sequencial | 5.830 B |
+
+O ganho é de ~680 B por decisão (~0,5 % do total original), com latência igual dentro do ruído. **Não aplicado:** mudança sem retorno mensurável.
+
+### Motor de regras: não é gargalo (ADR-0003)
+
+`RuleEngineBenchmark`, 9 regras do default-ruleset (preencher o vetor e avaliar):
+
+| caso | tempo | alocação |
+|---|---|---|
+| legítima (nenhuma regra dispara) | **165 ns** | 376 B |
+| suspeita (7 regras disparam, motivos renderizados) | 666 ns | 1.712 B |
+
+No perfil de CPU, o motor responde por 0,4 % das amostras; o orçamento de 1 ms do design.md sobra por três ordens de grandeza.
+
+### Próximos candidatos (do perfil depois da correção)
+
+- **Escalonamento de virtual threads:** ~28 % da CPU em pilhas só de `VirtualThread`/`ForkJoinPool` (park/unpark para esperar o Redis). É o objeto da Fase 8 (platform vs. virtual).
+- **gRPC/Netty:** ~41 % da CPU e ~56 % da alocação restante. É custo do transporte, e o REST serve de controle.
+- Os perfis de CPU desta fase foram tirados com a máquina sob swap e servem para proporções, não para tempos.

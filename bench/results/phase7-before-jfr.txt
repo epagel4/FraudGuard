@@ -1,0 +1,102 @@
+## jfr view allocation-by-class
+
+                                                                      Allocation by Class
+
+Object Type                                                                                                                                 Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+byte[]                                                                                                                                                   40,00%
+jdk.internal.vm.StackChunk                                                                                                                                5,42%
+java.util.concurrent.CompletableFuture$CoCompletion                                                                                                       5,17%
+int[]                                                                                                                                                     4,84%
+io.lettuce.core.protocol.CommandArgs$ValueArgument                                                                                                        4,81%
+short[]                                                                                                                                                   4,67%
+java.util.LinkedHashMap$Entry                                                                                                                             4,60%
+io.grpc.internal.ServerImpl$ServerTransportListenerImpl$ServerCallParameters                                                                              4,14%
+java.util.ArrayList                                                                                                                                       3,45%
+io.grpc.Metadata                                                                                                                                          3,20%
+io.grpc.netty.shaded.io.netty.channel.DefaultChannelPromise                                                                                               3,08%
+java.lang.Object[]                                                                                                                                        1,24%
+io.lettuce.core.metrics.CommandLatencyId                                                                                                                  1,10%
+java.lang.VirtualThread                                                                                                                                   0,67%
+java.lang.String                                                                                                                                          0,64%
+java.nio.HeapByteBuffer                                                                                                                                   0,40%
+java.util.concurrent.CompletableFuture                                                                                                                    0,35%
+java.util.ArrayDeque                                                                                                                                      0,31%
+java.util.concurrent.CompletableFuture$UniWhenComplete                                                                                                    0,29%
+io.netty.channel.DefaultChannelPromise                                                                                                                    0,29%
+## jfr view allocation-by-site
+
+                                                                       Allocation by Site
+
+Method                                                                                                                                      Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+org.apache.kafka.common.compress.Lz4BlockOutputStream.<init>(OutputStream, int, int, boolean, boolean)                                                   37,34%
+jdk.internal.vm.Continuation.doYield()                                                                                                                    5,42%
+java.util.concurrent.CompletableFuture.bipush(CompletableFuture, CompletableFuture$BiCompletion)                                                          5,17%
+io.lettuce.core.protocol.CommandArgs$ValueArgument.of(Object, RedisCodec)                                                                                 4,81%
+java.util.regex.Matcher.<init>(Pattern, CharSequence)                                                                                                     4,72%
+net.jpountz.lz4.LZ4JavaSafeCompressor.compress64k(byte[], int, int, byte[], int, int)                                                                     4,65%
+java.util.LinkedHashMap.newNode(int, Object, Object, HashMap$Node)                                                                                        4,60%
+io.grpc.internal.ServerImpl$ServerTransportListenerImpl$1MethodLookup.maySwitchExecutor(...)                                                              4,17%
+io.grpc.Context$CancellableContext.addListenerInternal(Context$ExecutableListener)                                                                        3,21%
+io.grpc.stub.ServerCalls$ServerCallStreamObserverImpl.onNext(Object)                                                                                      3,20%
+io.grpc.netty.shaded.io.netty.channel.DefaultChannelPipeline.newPromise()                                                                                 3,02%
+io.lettuce.core.metrics.CommandLatencyId.create(SocketAddress, SocketAddress, ProtocolKeyword)                                                            1,10%
+java.util.Arrays.copyOfRangeByte(byte[], int, int)                                                                                                        0,78%
+java.lang.ThreadBuilders.newVirtualThread(Executor, String, int, Runnable)                                                                                0,67%
+java.lang.invoke.DirectMethodHandle.allocateInstance(Object)                                                                                              0,66%
+java.util.concurrent.CompletableFuture.andTree(CompletableFuture[], int, int)                                                                             0,36%
+java.lang.Long.toString(long)                                                                                                                             0,33%
+java.lang.String.encodeUTF8(byte, byte[], boolean)                                                                                                        0,32%
+java.util.ArrayList.<init>(int)                                                                                                                           0,32%
+java.lang.ThreadLocal$ThreadLocalMap.<init>(ThreadLocal, Object)                                                                                          0,31%
+## jfr view hot-methods
+
+                                                              Java Methods that Executes the Most
+
+Method                                                                                                                                          Samples Percent
+----------------------------------------------------------------------------------------------------------------------------------------------- ------- -------
+java.util.Collections$UnmodifiableMap$UnmodifiableEntrySet$UnmodifiableEntry.getValue()                                                              11   2,64%
+java.util.HashMap.getNode(Object)                                                                                                                     9   2,16%
+net.jpountz.lz4.LZ4JavaSafeCompressor.compress64k(byte[], int, int, byte[], int, int)                                                                 9   2,16%
+net.jpountz.lz4.LZ4SafeUtils.readIntEquals(byte[], int, int)                                                                                          6   1,44%
+java.util.concurrent.ForkJoinPool.scan(ForkJoinPool$WorkQueue, int, int)                                                                              5   1,20%
+sun.nio.ch.KQueueSelectorImpl.processEvents(int, Consumer)                                                                                            5   1,20%
+com.github.benmanes.caffeine.cache.BoundedLocalCache.refreshIfNeeded(Node, long)                                                                      4   0,96%
+com.github.benmanes.caffeine.cache.AbstractLinkedDeque.unlink(Object)                                                                                 3   0,72%
+org.apache.kafka.common.Cluster.partitionsForNode(int)                                                                                                3   0,72%
+net.jpountz.lz4.LZ4SafeUtils.commonBytes(byte[], int, int, int)                                                                                       3   0,72%
+org.apache.kafka.clients.producer.internals.RecordAccumulator.partitionReady(...)                                                                     3   0,72%
+org.apache.kafka.clients.producer.internals.RecordAccumulator.shouldStopDrainBatchesForPartition(ProducerBatch, TopicPartition)                       3   0,72%
+dev.fraudguard.decision.RedisFeatureSource.fill(Transaction, FeaturePlan, FeatureVector, long)                                                        3   0,72%
+java.util.Collections$UnmodifiableMap.get(Object)                                                                                                     3   0,72%
+io.grpc.netty.shaded.io.netty.buffer.PooledByteBufAllocator$PoolThreadLocalCache.leastUsedArena(PoolArena[])                                          3   0,72%
+java.lang.String.equals(Object)                                                                                                                       3   0,72%
+io.grpc.netty.shaded.io.netty.buffer.AbstractUnpooledSlicedByteBuf.<init>(ByteBuf, int, int)                                                          3   0,72%
+java.util.ArrayList.grow(int)                                                                                                                         3   0,72%
+io.grpc.netty.shaded.io.netty.buffer.UnpooledSlicedByteBuf.unwrap()                                                                                   2   0,48%
+net.jpountz.util.SafeUtils.writeShort(short[], int, int)                                                                                              2   0,48%
+## jfr view gc-pauses
+
+GC Pauses
+---------
+
+Total Pause Time: 352 ms
+
+Number of Pauses: 25
+
+Minimum Pause Time: 0,0901 ms
+
+Median Pause Time: 13,5 ms
+
+Average Pause Time: 14,1 ms
+
+P90 Pause Time: 25,9 ms
+
+P95 Pause Time: 29,7 ms
+
+P99 Pause Time: 27,6 ms
+
+P99.9% Pause Time: 27,6 ms
+
+Maximum Pause Time: 27,6 ms

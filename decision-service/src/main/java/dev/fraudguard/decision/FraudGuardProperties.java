@@ -18,9 +18,17 @@ public record FraudGuardProperties(
     @DefaultValue Redis redis,
     @DefaultValue Kafka kafka) {
 
+  /**
+   * @param compression e {@code lingerMs}: medidos na Fase 7 (KafkaPublishBenchmark, a 2.000
+   *     eventos/s). Com lz4 e linger de 5 ms, cada lote tem 1 ou 2 registros e abre um compressor
+   *     novo: 102.699 B alocados por evento, ~85 % de toda a alocação do serviço. Sem compressão e
+   *     com 50 ms: 1.407 B. O evento (~250 B) não ganha com compressão, e o caminho é assíncrono.
+   */
   public record Kafka(
       @DefaultValue("true") boolean enabled,
-      @DefaultValue("localhost:9092") String bootstrapServers) {}
+      @DefaultValue("localhost:9092") String bootstrapServers,
+      @DefaultValue("none") String compression,
+      @DefaultValue("50") int lingerMs) {}
 
   /**
    * @param timeout orçamento duro do Redis por decisão (ADR-0002)
