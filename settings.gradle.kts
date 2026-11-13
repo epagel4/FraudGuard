@@ -4,4 +4,4 @@ dependencyResolutionManagement { repositories { mavenCentral() } }
 
 rootProject.name = "fraudguard"
 
-include("rules-engine", "decision-service")
+include("contracts", "rules-engine", "decision-service", "stream-processor", "traffic-generator")

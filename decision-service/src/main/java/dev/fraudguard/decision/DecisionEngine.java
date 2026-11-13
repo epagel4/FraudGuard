@@ -31,9 +31,12 @@ public class DecisionEngine {
 
   private final AtomicReference<Active> active = new AtomicReference<>();
   private final RedisFeatureSource state;
+  private final DecisionPublisher publisher;
 
-  public DecisionEngine(FraudGuardProperties props, RedisFeatureSource state) {
+  public DecisionEngine(
+      FraudGuardProperties props, RedisFeatureSource state, DecisionPublisher publisher) {
     this.state = state;
+    this.publisher = publisher;
     try (var in = props.rules().getInputStream()) {
       var rs = RuleCompiler.compile(new String(in.readAllBytes(), StandardCharsets.UTF_8));
       active.set(new Active(rs, FeaturePlan.of(rs)));
@@ -71,7 +74,9 @@ public class DecisionEngine {
               .setPoints(h.points())
               .setMessage(h.message()));
     }
-    return d.build();
+    Decision decision = d.build();
+    publisher.publish(tx, decision);
+    return decision;
   }
 
   private void fillTransactionFeatures(Transaction tx, FeatureVector v) {

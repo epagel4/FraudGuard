@@ -16,8 +16,8 @@ for _ in $(seq 60); do curl -sf localhost:8080/actuator/health >/dev/null && bre
 cpu() { ps -o cputime= -p "$APP" | awk -F'[:.]' '{print $1*60+$2}'; }
 
 TX='{"txId":"t-{{.RequestNumber}}","cardId":"card-{{.RequestNumber}}","customerId":"cust-1","merchantId":"m-1","mcc":5411,"amountMinor":12345,"currency":"BRL","eventTimeMs":"{{.TimestampUnixMilli}}","lat":-23.5,"lon":-46.6,"country":"BR","deviceId":"dev-1","ip":"10.0.0.1","channel":"ECOMMERCE"}'
-ghz_run() { ghz --insecure --proto decision-service/src/main/proto/fraudguard/v1/decision.proto \
-  --import-paths decision-service/src/main/proto --call fraudguard.v1.DecisionService.Evaluate \
+ghz_run() { ghz --insecure --proto contracts/src/main/proto/fraudguard/v1/decision.proto \
+  --import-paths contracts/src/main/proto --call fraudguard.v1.DecisionService.Evaluate \
   -d "$TX" -c 200 --connections 8 --rps "$1" -z "$2" localhost:9090; }
 oha_run() { oha --no-tui --latency-correction -c 200 -q "$1" -z "$2" -m POST \
   -H 'Content-Type: application/json' -d "$(echo "$TX" | sed "s/{{.RequestNumber}}/1/g; s/\"{{.TimestampUnixMilli}}\"/$(date +%s)000/")" http://localhost:8080/v1/decisions; }

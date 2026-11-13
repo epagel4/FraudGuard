@@ -1,0 +1,41 @@
+// Eventos dos tópicos Kafka (design.md §4). Mesmas regras de evolução do decision.proto.
+syntax = "proto3";
+
+package fraudguard.v1;
+
+import "fraudguard/v1/decision.proto";
+
+option java_multiple_files = true;
+option java_package = "dev.fraudguard.proto.v1";
+
+// tópico transactions, chave = card_id
+message TransactionEvent {
+  Transaction tx = 1;
+  Decision decision = 2;
+}
+
+enum AlertType {
+  ALERT_TYPE_UNSPECIFIED = 0;
+  VELOCITY = 1;
+  IMPOSSIBLE_TRAVEL = 2;
+}
+
+// tópico fraud-alerts, chave = card_id
+message FraudAlert {
+  string card_id = 1;
+  AlertType type = 2;
+  int64 event_time_ms = 3;       // evento que disparou
+  string tx_id = 4;
+  string detail = 5;             // legível: "7 transações em 10 min"
+  int64 window_start_ms = 6;     // janela de velocidade (0 = não se aplica)
+  int64 window_end_ms = 7;
+}
+
+// tópico profile-updates (compactado), chave = customer_id
+message CustomerProfile {
+  string customer_id = 1;
+  int64 n = 2;                   // transações vistas; também é a versão (monotônica sob EOS)
+  double mean = 3;               // Welford, em unidade da moeda
+  double m2 = 4;
+  repeated string devices = 5;   // até 50, os mais recentes
+}

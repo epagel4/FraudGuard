@@ -15,7 +15,12 @@ public record FraudGuardProperties(
     @DefaultValue("classpath:rules/default-ruleset.json") Resource rules,
     @DefaultValue("9090") int grpcPort,
     @DefaultValue("30ms") Duration defaultDeadline,
-    @DefaultValue Redis redis) {
+    @DefaultValue Redis redis,
+    @DefaultValue Kafka kafka) {
+
+  public record Kafka(
+      @DefaultValue("true") boolean enabled,
+      @DefaultValue("localhost:9092") String bootstrapServers) {}
 
   /**
    * @param timeout orçamento duro do Redis por decisão (ADR-0002)

@@ -185,7 +185,7 @@ message Reason { string rule_id = 1; int32 rule_version = 2; int32 points = 3; s
 | Tópico | Chave | Retenção | Produtor → consumidor |
 |---|---|---|---|
 | `transactions` | `card_id` | 7 d | decision-service → stream-processor |
-| `fraud-alerts` | `card_id` | 30 d | stream-processor → redis-sink, TimescaleDB |
+| `fraud-alerts` | `card_id` | 30 d | stream-processor → redis-sink (flag `{c:<card>}:flag`, TTL 24 h), TimescaleDB |
 | `profile-updates` | `customer_id` | compactado | stream-processor → redis-sink |
 | `rule-set-changes` | `"active"` / `"shadow"` | compactado | rules API → todas as instâncias (hot reload) |
 

@@ -25,7 +25,8 @@ import org.testcontainers.containers.GenericContainer;
       "fraudguard.redis.timeout=5ms",
       "fraudguard.redis.breaker-min-calls=3",
       "fraudguard.redis.breaker-window=100ms",
-      "fraudguard.redis.breaker-open=300ms"
+      "fraudguard.redis.breaker-open=300ms",
+      "fraudguard.kafka.enabled=false"
     })
 class RedisOutageTest {
 

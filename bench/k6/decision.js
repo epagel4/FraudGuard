@@ -31,7 +31,7 @@ export const options = {
 };
 
 const client = new grpc.Client();
-client.load(['../../decision-service/src/main/proto'], 'fraudguard/v1/decision.proto');
+client.load(['../../contracts/src/main/proto'], 'fraudguard/v1/decision.proto');
 
 const CHANNELS = ['POS', 'ECOMMERCE', 'ATM'];
 const MCCS = [5411, 5812, 5912, 5999, 4111, 5541, 6051, 7995, 4829];

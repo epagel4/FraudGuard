@@ -145,3 +145,46 @@ Com o cache, o pico de decisões degradadas cai pela metade ou mais: menos coman
 ### Resiliência (teste automatizado, não benchmark)
 
 `RedisOutageTest` congela o container do Redis (`docker pause`: a conexão continua aberta e não responde, o pior caso). As decisões seguem em REVIEW, `degraded=true`, em menos de 25 ms cada. O circuito abre e, com ele aberto, a decisão sai em menos de 5 ms sem tocar no Redis. A lista de bloqueio em cache continua negando o dispositivo bloqueado. Ao descongelar, a chamada de teste fecha o circuito e o estado volta.
+
+## Fase 5: caminho assíncrono (Kafka Streams, exactly_once_v2)
+
+Topologia: velocidade em `SlidingWindows` (10 min, grace de 1 min) por cartão, geovelocidade com a última posição num state store, perfil Welford por cliente (repartição) publicado no tópico compactado `profile-updates`, e um `redis-sink` (`read_committed`, escrita versionada) no mesmo processo. Kafka 3.9.1 num nó (Docker), 12 partições.
+
+**Método** (`bench/run-stream.sh <rótulo> 3000000 <threads>`): o tópico `transactions` é recriado e pré-carregado com 3 milhões de eventos sintéticos (100 mil cartões, 50 mil clientes; o *event time* avança como num tráfego de 2.000 tx/s). Só então o stream-processor sobe com um `application.id` novo. O throughput é medido **de fora**, pelos offsets que o grupo confirma (com EOS, offset confirmado = evento processado e saída gravada na mesma transação), até o atraso zerar, inclusive no tópico de repartição.
+
+| execução | threads | média | primeiros 20 s | regime (2ª metade) | pico de 1 s | CPU stream-processor | CPU Kafka |
+|---|---|---|---|---|---|---|---|
+| 1 | 4 | **22.612 ev/s** | 36.875 | **18.907** | 65.779 | 3,78 núcleos | 1,06 |
+| 2 | 4 | **24.378 ev/s** | 37.775 | **20.554** | 64.180 | 4,08 núcleos | 1,01 |
+| 3 | 8 | **23.793 ev/s** | 38.328 | **18.810** | 76.998 | 4,21 núcleos | 1,16 |
+
+**Meta (≥ 20.000 eventos/s): atingida na média, mas não em regime em 2 de 3 execuções.** Não declaro como cumprida:
+
+- O throughput **cai à medida que o estado cresce**: ~37 mil ev/s nos primeiros 20 s, ~19 a 20,5 mil na segunda metade. Hipóteses a verificar (nada disso foi medido ainda): crescimento e compactação do RocksDB (janelas deslizantes de 100 mil cartões, perfis de 50 mil clientes), *flush* do cache de registros e custo dos commits transacionais (24 tasks, commit a cada 100 ms).
+- **8 threads não rendem mais que 4.** O serviço usa ~4 de 8 núcleos, então o limite não é o paralelismo. Um gargalo que não escala com threads (I/O do RocksDB, disco, broker único) é o candidato.
+- Isso entra na **Fase 7** junto com o gargalo do caminho síncrono: async-profiler no stream-processor em regime, métricas do RocksDB e comparação com cache e commit maiores, sempre medindo antes e depois.
+
+### Exactly-once: provado por teste, não por configuração
+
+`ExactlyOnceIT` (Testcontainers: Kafka 3.9.1 + Redis):
+
+1. produz 10 mil transações;
+2. sobe o Streams **num processo separado** e o mata com **SIGKILL** no meio do processamento (sem commit final e sem fechar a transação);
+3. produz mais 10 mil enquanto ele está fora;
+4. sobe outra instância **com o estado local apagado**, que restaura do changelog;
+5. confere, cliente a cliente, que `n` no perfil é exatamente o número de transações produzidas e que a média bate com a soma.
+
+O Redis, materializado pelo sink, termina com a mesma versão.
+
+**Verificado por mutação:** com `processing.guarantee=at_least_once`, o mesmo teste falha (`cust-150`: esperado 42, obtido 43: a transação reprocessada depois do SIGKILL contou duas vezes). A primeira versão do teste usava `close(Duration.ZERO)` em vez de SIGKILL e passava **também** com at_least_once, ou seja, não provava nada. Foi descartada.
+
+`FraudTopologyTest` (`TopologyTestDriver`, 9 testes):
+
+- um alerta de velocidade por rajada, não um por transação;
+- rajada nova depois da janela alerta de novo;
+- evento atrasado dentro do grace conta, e fora do grace é descartado;
+- viagem impossível SP → Lisboa;
+- e-commerce e deslocamentos curtos não alertam;
+- evento atrasado compara, mas não move o cartão;
+- o perfil Welford bate com média e variância em duas passadas (erro relativo < 1e-9);
+- só os 50 dispositivos mais recentes são mantidos.
