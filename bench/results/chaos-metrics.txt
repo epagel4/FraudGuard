@@ -1,0 +1,11 @@
+fraudguard_kafka_publish_total{result="error"} 20778.0
+fraudguard_kafka_publish_total{result="ok"} 129224.0
+fraudguard_redis_total{result="circuit_open"} 21165.0
+fraudguard_redis_total{result="disconnected"} 0.0
+fraudguard_redis_total{result="error"} 0.0
+fraudguard_redis_total{result="no_budget"} 0.0
+fraudguard_redis_total{result="ok"} 127967.0
+fraudguard_redis_total{result="timeout"} 870.0
+fraudguard_spool_total{result="dropped"} 0.0
+fraudguard_spool_total{result="replayed"} 20778.0
+fraudguard_spool_total{result="spooled"} 20778.0

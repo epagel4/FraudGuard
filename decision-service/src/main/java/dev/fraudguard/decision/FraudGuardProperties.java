@@ -30,12 +30,16 @@ public record FraudGuardProperties(
    *     eventos/s). Com lz4 e linger de 5 ms, cada lote tem 1 ou 2 registros e abre um compressor
    *     novo: 102.699 B alocados por evento, ~85 % de toda a alocação do serviço. Sem compressão e
    *     com 50 ms: 1.407 B. O evento (~250 B) não ganha com compressão, e o caminho é assíncrono.
+   * @param spoolMaxBytes limite do spool local com o Kafka fora (256 MB ≈ 1 milhão de eventos)
    */
   public record Kafka(
       @DefaultValue("true") boolean enabled,
       @DefaultValue("localhost:9092") String bootstrapServers,
       @DefaultValue("none") String compression,
-      @DefaultValue("50") int lingerMs) {}
+      @DefaultValue("50") int lingerMs,
+      @DefaultValue("${java.io.tmpdir}/fraudguard-spool") String spoolDir,
+      @DefaultValue("268435456") long spoolMaxBytes,
+      @DefaultValue("20s") java.time.Duration deliveryTimeout) {}
 
   /**
    * @param timeout orçamento duro do Redis por decisão (ADR-0002)
