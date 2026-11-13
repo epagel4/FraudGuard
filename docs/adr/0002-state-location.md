@@ -39,6 +39,18 @@ Opção C.
 | Redis perdido (failover sem persistência) | Contadores quentes se recompõem em minutos (janela curta); perfis são reidratados a partir do tópico compactado `profile-updates` |
 | Divergência entre o contador síncrono e a janela do Streams | Esperada e medida: os dois sistemas respondem perguntas diferentes (decisão imediata vs. detecção analítica). A Fase 6 mostra quantos casos cada um pega |
 
+## Ajuste na implementação (Fase 4): dois comandos em paralelo, não um script
+
+As chaves do cartão (`{c:<card>}`) e as do cliente (`{u:<customer>}`) usam *hash tags* diferentes. Num Redis Cluster, elas caem em slots diferentes, e um script Lua só pode tocar chaves de um mesmo slot. Por isso, a busca virou:
+
+| Comando | Slot | Atômico? | Por quê |
+|---|---|---|---|
+| `EVALSHA card_features.lua` | `{c:<card>}` | sim | escreve (velocidade, posição) e lê na mesma operação |
+| `HMGET prof` + `SISMEMBER dev` + `SCARD dev` | `{u:<customer>}` | não precisa | só leitura de dados que o stream escreve |
+| `SISMEMBER bl:*`, só no miss do Caffeine | `bl:*` | não precisa | listas globais, em cache local |
+
+Os comandos saem juntos na mesma conexão multiplexada do Lettuce (pipeline implícito) e o serviço espera todos com um único prazo. O custo de parede continua sendo uma ida e volta. O benchmark JMH `RedisFetchBenchmark` compara essa estratégia com comandos sequenciais e com pipeline sem Lua (resultados em [performance.md](../performance.md#fase-4-estado-no-redis)).
+
 ## Por que não Caffeine para estado por cartão
 
 O cache local é por instância: com N instâncias atrás de um balanceador, cada uma veria 1/N das transações do cartão. O Caffeine fica para o que é **igual em todas as instâncias e muda pouco**: o rule set compilado, as listas de bloqueio e a tabela de MCC/país. Os ganhos de cache vão ser medidos na Fase 4.

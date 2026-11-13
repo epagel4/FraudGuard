@@ -1,0 +1,7 @@
+cache_gets_total{application="decision-service",cache="blocklist",result="hit"} 860377.0
+cache_gets_total{application="decision-service",cache="blocklist",result="miss"} 332333.0
+fraudguard_redis_total{application="decision-service",result="error"} 1.0
+fraudguard_redis_total{application="decision-service",result="ok"} 580668.0
+fraudguard_redis_total{application="decision-service",result="skipped"} 8350.0
+fraudguard_redis_total{application="decision-service",result="timeout"} 7336.0
+fraudguard_redis_circuit{application="decision-service"} 0.0

@@ -1,0 +1,9 @@
+cache_gets_total{application="decision-service",cache="blocklist",result="hit"} 864419.0
+cache_gets_total{application="decision-service",cache="blocklist",result="miss"} 332441.0
+fraudguard_redis_total{application="decision-service",result="circuit_open"} 5670.0
+fraudguard_redis_total{application="decision-service",result="disconnected"} 0.0
+fraudguard_redis_total{application="decision-service",result="error"} 0.0
+fraudguard_redis_total{application="decision-service",result="no_budget"} 0.0
+fraudguard_redis_total{application="decision-service",result="ok"} 588157.0
+fraudguard_redis_total{application="decision-service",result="timeout"} 4603.0
+fraudguard_redis_circuit{application="decision-service"} 0.0

@@ -13,4 +13,8 @@ management:
 fraudguard:
   grpc-port: 9090
 
-logging.level.root: INFO
+logging.level:
+  root: INFO
+  # refresh da lista de bloqueio falha a cada miss enquanto o Redis está fora (o valor antigo é
+  # mantido); a métrica fraudguard.redis já conta isso, sem stack trace por requisição
+  com.github.benmanes.caffeine.cache: ERROR

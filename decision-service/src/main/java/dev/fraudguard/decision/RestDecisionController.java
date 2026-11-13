@@ -4,11 +4,13 @@ import dev.fraudguard.proto.v1.Channel;
 import dev.fraudguard.proto.v1.Decision;
 import dev.fraudguard.proto.v1.Transaction;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Adaptador REST fino (ADR-0001): JSON com os mesmos campos do protobuf, mesmo núcleo. */
@@ -18,8 +20,12 @@ public class RestDecisionController {
   private final DecisionEngine engine;
   private final DecisionMetrics metrics;
 
-  public RestDecisionController(DecisionEngine engine, DecisionMetrics metrics) {
+  private final long defaultDeadlineNanos;
+
+  public RestDecisionController(
+      DecisionEngine engine, DecisionMetrics metrics, FraudGuardProperties props) {
     this.engine = engine;
+    this.defaultDeadlineNanos = props.defaultDeadline().toNanos();
     this.metrics = metrics;
   }
 
@@ -89,11 +95,17 @@ public class RestDecisionController {
   }
 
   @PostMapping("/v1/decisions")
-  public DecisionJson evaluate(@RequestBody TransactionJson tx) {
+  public DecisionJson evaluate(
+      @RequestBody TransactionJson tx,
+      @RequestHeader(name = "X-Request-Deadline-Ms", required = false) Long deadlineMs) {
     long t0 = System.nanoTime();
     Decision d = null;
     try {
-      d = engine.evaluate(tx.toProto());
+      long budget =
+          deadlineMs == null || deadlineMs <= 0
+              ? defaultDeadlineNanos
+              : TimeUnit.MILLISECONDS.toNanos(Math.min(deadlineMs, 10_000));
+      d = engine.evaluate(tx.toProto(), t0 + budget);
       return DecisionJson.of(d);
     } finally {
       metrics.record("rest", d, t0);

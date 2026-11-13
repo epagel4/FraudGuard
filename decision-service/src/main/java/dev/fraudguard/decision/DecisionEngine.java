@@ -19,32 +19,40 @@ import org.springframework.stereotype.Component;
 /**
  * Núcleo único das duas bordas (ADR-0001): transação → features → motor → decisão.
  *
- * <p>Fase 3: só features da própria transação e das listas locais. As features com estado ficam
- * desconhecidas (lógica de três valores: as regras que dependem delas não disparam). A Fase 4
- * acrescenta o Redis.
+ * <p>Estado vem do Redis com orçamento duro ({@link RedisFeatureSource}); se não vier a tempo, a
+ * avaliação é {@code STATELESS}: só regras sem estado, decisão mínima REVIEW, {@code
+ * degraded=true}.
  */
 @Component
 public class DecisionEngine {
 
-  private final AtomicReference<CompiledRuleSet> active = new AtomicReference<>();
-  private final FraudGuardProperties props;
+  /** Rule set e o plano de busca dele trocam juntos: uma requisição nunca mistura versões. */
+  private record Active(CompiledRuleSet rules, FeaturePlan plan) {}
 
-  public DecisionEngine(FraudGuardProperties props) {
-    this.props = props;
+  private final AtomicReference<Active> active = new AtomicReference<>();
+  private final RedisFeatureSource state;
+
+  public DecisionEngine(FraudGuardProperties props, RedisFeatureSource state) {
+    this.state = state;
     try (var in = props.rules().getInputStream()) {
-      active.set(RuleCompiler.compile(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+      var rs = RuleCompiler.compile(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+      active.set(new Active(rs, FeaturePlan.of(rs)));
     } catch (IOException e) {
       throw new UncheckedIOException("rule set inicial ilegível: " + props.rules(), e);
     }
   }
 
-  public Decision evaluate(Transaction tx) {
+  /**
+   * @param deadlineNanos prazo absoluto do cliente, em {@link System#nanoTime()}
+   */
+  public Decision evaluate(Transaction tx, long deadlineNanos) {
     TransactionValidator.validate(tx);
     long t0 = System.nanoTime();
-    CompiledRuleSet rs = active.get();
-    FeatureVector v = rs.newVector();
+    Active a = active.get();
+    FeatureVector v = a.rules().newVector();
     fillTransactionFeatures(tx, v);
-    Evaluation e = rs.evaluate(v, Evaluation.Mode.FULL);
+    boolean full = state.fill(tx, a.plan(), v, deadlineNanos);
+    Evaluation e = a.rules().evaluate(v, full ? Evaluation.Mode.FULL : Evaluation.Mode.STATELESS);
     int micros = (int) ((System.nanoTime() - t0) / 1_000);
 
     var d =
@@ -75,8 +83,5 @@ public class DecisionEngine {
     v.set("tx.hour", Instant.ofEpochMilli(tx.getEventTimeMs()).atOffset(ZoneOffset.UTC).getHour());
     if (!tx.getCountry().isEmpty()) v.set("tx.country", tx.getCountry());
     v.set("tx.channel", tx.getChannel().name());
-    if (!tx.getDeviceId().isEmpty())
-      v.set("device.blocked", props.blockedDevices().contains(tx.getDeviceId()));
-    if (!tx.getIp().isEmpty()) v.set("ip.blocked", props.blockedIps().contains(tx.getIp()));
   }
 }

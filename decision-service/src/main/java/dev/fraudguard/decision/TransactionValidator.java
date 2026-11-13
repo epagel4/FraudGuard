@@ -12,6 +12,9 @@ final class TransactionValidator {
   private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
   private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
 
+  private static final long MAX_SKEW_MS = 5 * 60_000L;
+  private static final long MAX_AGE_MS = 7 * 86_400_000L;
+
   private TransactionValidator() {}
 
   static void validate(Transaction tx) {
@@ -21,7 +24,10 @@ final class TransactionValidator {
     if (!tx.getCustomerId().isEmpty() && !ID.matcher(tx.getCustomerId()).matches())
       p.add("customerId: [A-Za-z0-9_-]{1,64}");
     if (tx.getAmountMinor() < 0) p.add("amountMinor: não pode ser negativo");
-    if (tx.getEventTimeMs() <= 0) p.add("eventTimeMs: obrigatório");
+    // o relógio do cliente define as janelas de velocidade: fora disso, envenenaria o estado
+    long now = System.currentTimeMillis();
+    if (tx.getEventTimeMs() > now + MAX_SKEW_MS || tx.getEventTimeMs() < now - MAX_AGE_MS)
+      p.add("eventTimeMs: obrigatório, até 5 min no futuro e 7 dias no passado");
     if (tx.getChannel() == Channel.CHANNEL_UNSPECIFIED || tx.getChannel() == Channel.UNRECOGNIZED)
       p.add("channel: POS, ECOMMERCE ou ATM");
     if (!tx.getCountry().isEmpty() && !COUNTRY.matcher(tx.getCountry()).matches())

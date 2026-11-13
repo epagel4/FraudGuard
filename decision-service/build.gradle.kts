@@ -1,6 +1,7 @@
 plugins {
     id("fraudguard.spring-boot-conventions")
     id("fraudguard.protobuf-conventions")
+    id("fraudguard.jmh-conventions")
 }
 
 dependencies {
@@ -8,6 +9,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus")
+    implementation("io.lettuce:lettuce-core")
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     implementation(platform(libs.grpc.bom))
     implementation(libs.grpc.netty.shaded)
@@ -19,5 +22,6 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(platform(libs.grpc.bom))
+    testImplementation("org.testcontainers:junit-jupiter")
 }
 

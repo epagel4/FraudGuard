@@ -12,8 +12,12 @@ import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -27,22 +31,23 @@ import org.springframework.http.HttpStatus;
 /** ADR-0001: a mesma transação produz a mesma decisão nas duas bordas. */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "fraudguard.grpc-port=0",
-      "fraudguard.blocked-devices=dev-bad",
-      "fraudguard.blocked-ips=10.6.6.6"
-    })
+    properties = "fraudguard.grpc-port=0")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class DecisionContractTest {
+class DecisionContractTest extends RedisTestSupport {
 
   @Autowired GrpcServer grpcServer;
   @Autowired TestRestTemplate rest;
+  @Autowired RedisFeatureSource state;
 
   ManagedChannel channel;
   DecisionServiceGrpc.DecisionServiceBlockingStub grpc;
 
   @BeforeAll
-  void connect() {
+  void connect() throws InterruptedException {
+    awaitConnected(state);
+    var cli = redisCli(REDIS);
+    cli.sadd("bl:device", "dev-bad");
+    cli.sadd("bl:ip", "10.6.6.6");
     channel =
         ManagedChannelBuilder.forAddress("localhost", grpcServer.port()).usePlaintext().build();
     grpc = DecisionServiceGrpc.newBlockingStub(channel);
@@ -53,16 +58,18 @@ class DecisionContractTest {
     channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
   }
 
+  /** Cartão novo a cada transação: sem histórico, as regras com estado não disparam. */
   static Transaction.Builder tx() {
+    String id = UUID.randomUUID().toString();
     return Transaction.newBuilder()
-        .setTxId("tx-1")
-        .setCardId("card-1")
+        .setTxId("tx-" + id)
+        .setCardId("card-" + id)
         .setCustomerId("cust-1")
         .setMerchantId("m-1")
         .setMcc(5411)
         .setAmountMinor(12_345)
         .setCurrency("BRL")
-        .setEventTimeMs(Instant.parse("2026-11-12T14:00:00Z").toEpochMilli())
+        .setEventTimeMs(System.currentTimeMillis())
         .setLat(-23.55)
         .setLon(-46.63)
         .setCountry("BR")
@@ -102,11 +109,16 @@ class DecisionContractTest {
     var r = viaRest(t);
     assertThat(g.getOutcome()).isEqualTo(expected);
     assertThat(g.getScore()).isEqualTo(score);
-    // evaluationMicros é medição, não contrato
+    // evaluationMicros é medição, não contrato; mesma tx nas duas bordas (retry idempotente)
     assertThat(r)
         .usingRecursiveComparison()
         .ignoringFields("evaluationMicros")
         .isEqualTo(RestDecisionController.DecisionJson.of(g));
+  }
+
+  static long lastUtc0310() {
+    var today = LocalDate.now(ZoneOffset.UTC).atTime(3, 10).toInstant(ZoneOffset.UTC);
+    return (today.isAfter(Instant.now()) ? today.minus(Duration.ofDays(1)) : today).toEpochMilli();
   }
 
   @Test
@@ -123,11 +135,7 @@ class DecisionContractTest {
 
   @Test
   void riskyMccAtNightPlusHighAmountIsReview() {
-    var t =
-        tx().setMcc(6051)
-            .setAmountMinor(600_000)
-            .setEventTimeMs(Instant.parse("2026-11-12T03:10:00Z").toEpochMilli())
-            .build();
+    var t = tx().setMcc(6051).setAmountMinor(600_000).setEventTimeMs(lastUtc0310()).build();
     assertSameOnBothEdges(t, Outcome.REVIEW, 550);
   }
 
@@ -142,8 +150,9 @@ class DecisionContractTest {
   }
 
   @Test
-  void statefulRulesDoNotFireWithoutState() {
-    // Fase 3 sem Redis: features com estado desconhecidas; nada de punir por falta de histórico
+  void cardWithoutHistoryIsNotPunished() {
+    // sem posição anterior, sem perfil, sem dispositivos: features desconhecidas, regras não
+    // disparam
     Decision d = viaGrpc(tx().setAmountMinor(1_000_000).build());
     assertThat(d.getReasonsList()).extracting("ruleId").containsExactly("high-amount");
     assertThat(d.getDegraded()).isFalse();
@@ -159,6 +168,9 @@ class DecisionContractTest {
               assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT);
               assertThat(e.getStatus().getDescription()).contains("txId", "amountMinor", "channel");
             });
+
+    var stale = tx().setEventTimeMs(System.currentTimeMillis() - Duration.ofDays(8).toMillis());
+    assertThatThrownBy(() -> viaGrpc(stale.build())).hasMessageContaining("eventTimeMs");
 
     var r = rest.postForEntity("/v1/decisions", Map.of("cardId", "c"), Map.class);
     assertThat(r.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

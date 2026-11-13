@@ -3,8 +3,11 @@ package dev.fraudguard.decision;
 import dev.fraudguard.proto.v1.Decision;
 import dev.fraudguard.proto.v1.DecisionServiceGrpc;
 import dev.fraudguard.proto.v1.Transaction;
+import io.grpc.Context;
+import io.grpc.Deadline;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,8 +19,12 @@ public class GrpcDecisionService extends DecisionServiceGrpc.DecisionServiceImpl
   private final DecisionEngine engine;
   private final DecisionMetrics metrics;
 
-  public GrpcDecisionService(DecisionEngine engine, DecisionMetrics metrics) {
+  private final long defaultDeadlineNanos;
+
+  public GrpcDecisionService(
+      DecisionEngine engine, DecisionMetrics metrics, FraudGuardProperties props) {
     this.engine = engine;
+    this.defaultDeadlineNanos = props.defaultDeadline().toNanos();
     this.metrics = metrics;
   }
 
@@ -26,7 +33,10 @@ public class GrpcDecisionService extends DecisionServiceGrpc.DecisionServiceImpl
     long t0 = System.nanoTime();
     Decision d = null;
     try {
-      d = engine.evaluate(tx);
+      Deadline dl = Context.current().getDeadline();
+      long deadline =
+          t0 + (dl == null ? defaultDeadlineNanos : dl.timeRemaining(TimeUnit.NANOSECONDS));
+      d = engine.evaluate(tx, deadline);
       out.onNext(d);
       out.onCompleted();
     } catch (TransactionValidator.InvalidTransactionException e) {
